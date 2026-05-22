@@ -53,10 +53,14 @@ globalThis.setInterval(() => {
 }, 900000);
 
 globalThis.setInterval(() => {
-  DeleteOlderTicks();
   DeleteOlderRealtimeTicks();
+}, config.db.realtimeCleanupIntervalMs);
+globalThis.setInterval(() => {
+  DeleteOlderTicks();
+}, config.db.ledgerCleanupIntervalMs);
+globalThis.setInterval(() => {
   DeleteOlderHistoricalKlines();
-}, config.db.cleanupIntervalMs);
+}, config.db.historicalCleanupIntervalMs);
 
 serve({
   fetch: app.fetch,

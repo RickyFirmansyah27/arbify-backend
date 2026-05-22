@@ -79,7 +79,7 @@ export const QueryDatabaseStats = async (symbol, windowSeconds = 172800) => {
     symbol: symbol.toUpperCase(),
     min: row.minPrice ?? 0,
     max: row.maxPrice ?? 0,
-    average: row.avgPrice ? Number((row.avgPrice).toFixed(2)) : 0,
+    average: row.avgPrice ? Number(Number(row.avgPrice).toFixed(2)) : 0,
     count: row.totalTicks,
   };
 };
@@ -99,7 +99,7 @@ export const QueryLedger = async (symbol = 'all', durationSeconds = 172800, page
       args: [cutoff],
     });
     const ticks = ticksRes.rows;
-    const total = countRes.rows[0]?.total ?? 0;
+    const total = Number(countRes.rows[0]?.total ?? 0);
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     return { ticks, total, page, pageSize, totalPages };
   }
@@ -113,13 +113,13 @@ export const QueryLedger = async (symbol = 'all', durationSeconds = 172800, page
     args: [sym, cutoff],
   });
   const ticks = ticksRes.rows;
-  const total = countRes.rows[0]?.total ?? 0;
+  const total = Number(countRes.rows[0]?.total ?? 0);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return { ticks, total, page, pageSize, totalPages };
 };
 
-export const DeleteOlderTicks = async (durationSeconds = 604800) => {
+export const DeleteOlderTicks = async (durationSeconds = 172800) => {
   const cutoff = new Date(Date.now() - durationSeconds * 1000).toISOString();
   return await client.execute({
     sql: QUERIES.DELETE_OLD_TICKS,
@@ -135,7 +135,7 @@ export const DeleteOlderRealtimeTicks = async (durationSeconds = 7200) => {
   });
 };
 
-export const DeleteOlderHistoricalKlines = async (durationSeconds = 3024000) => {
+export const DeleteOlderHistoricalKlines = async (durationSeconds = 5184000) => {
   const cutoff = Date.now() - durationSeconds * 1000;
   return await client.execute({
     sql: QUERIES.DELETE_OLD_HISTORICAL_KLINES,
