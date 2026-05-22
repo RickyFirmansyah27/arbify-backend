@@ -19,7 +19,6 @@ export const TrackerController = {
     const symbol = c.req.param('symbol');
     const durationParam = c.req.query('duration');
     const parsed = parseInt(durationParam, 10);
-    // Since we store hourly values, let's look up to 48 hours (172800 seconds) by default.
     let duration = 172800;
     if (durationParam && !isNaN(parsed)) {
       duration = parsed;
@@ -37,7 +36,7 @@ export const TrackerController = {
     const symbol = c.req.param('symbol');
     const windowParam = c.req.query('window');
     const parsed = parseInt(windowParam, 10);
-    let windowSeconds = 172800; // default to 48 hours for meaningful stats
+    let windowSeconds = 172800;
     if (windowParam && !isNaN(parsed) && parsed > windowSeconds) {
       windowSeconds = parsed;
     }
@@ -49,7 +48,6 @@ export const TrackerController = {
     const symbol = c.req.query('symbol') || 'all';
     const page = Math.max(1, parseInt(c.req.query('page') || '1', 10));
     const pageSize = Math.min(200, Math.max(1, parseInt(c.req.query('pageSize') || '20', 10)));
-    // Default duration to 48 hours (172800 seconds) so it shows all historical records
     const duration = Math.max(172800, parseInt(c.req.query('duration') || '172800', 10));
 
     const result = QueryLedger(symbol, duration, page, pageSize);

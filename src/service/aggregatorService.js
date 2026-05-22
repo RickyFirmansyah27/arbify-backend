@@ -17,10 +17,6 @@ const COIN_KEYS = Object.keys(coinConfig);
 
 // ─── Source fetchers ─────────────────────────────────────────────────────────
 
-/**
- * Fetch 24-hour ticker from Binance for a given symbol (e.g. "BTCUSDT").
- * Returns { price, change24h, volume24h, marketCap } or null on failure.
- */
 const FetchBinancePrice = async (symbol) => {
   try {
     const response = await binanceClient.get('/ticker/24hr', { params: { symbol } });
@@ -40,11 +36,6 @@ const FetchBinancePrice = async (symbol) => {
   return null;
 };
 
-/**
- * Fetch all coins from CoinCap in a single batch via GET /assets?ids=bitcoin,ethereum,solana.
- * Full response includes price, 24h change %, 24h volume, and market cap.
- * Returns { btc: {...}, eth: {...}, sol: {...} } — empty obj on failure/skipped.
- */
 const FetchCoinCapBatch = async () => {
   if (!config.coincap.apiKey) {
     log.warn('CoinCap API key not configured — skipping');
@@ -90,11 +81,6 @@ const FetchCoinCapBatch = async () => {
   return {};
 };
 
-/**
- * Fetch all 3 coins from CoinGecko in a single batch via GET /simple/price.
- * Includes price, 24h change %, 24h volume, and market cap.
- * Returns { bitcoin: {...}, ethereum: {...}, solana: {...} } — empty obj on failure.
- */
 const FetchCoinGeckoBatch = async () => {
   const ids = Object.values(coinConfig).map((coin) => {
     return coin.coingecko;
@@ -155,7 +141,6 @@ export const GetMarketDataFromSources = async () => {
 
   const coins = COIN_KEYS;
 
-  // All 3 source groups run in parallel
   const [coincapAll, coingeckoAll, ...binanceResults] = await Promise.all([
     FetchCoinCapBatch(),
     FetchCoinGeckoBatch(),
@@ -174,22 +159,18 @@ export const GetMarketDataFromSources = async () => {
     results[coin + 'usdt'] = {
       symbol: coin.toUpperCase(),
 
-      // Prices
       binance: binanceData?.price ?? null,
       coincap: coincapData?.price ?? null,
       coingecko: coingeckoData?.price ?? null,
 
-      // 24h change %
       binanceChange24h: binanceData?.change24h ?? null,
       coincapChange24h: coincapData?.change24h ?? null,
       coingeckoChange24h: coingeckoData?.change24h ?? null,
 
-      // 24h volume (USD)
       binanceVolume24h: binanceData?.volume24h ?? null,
       coincapVolume24h: coincapData?.volume24h ?? null,
       coingeckoVolume24h: coingeckoData?.volume24h ?? null,
 
-      // Market cap (USD) — Binance ticker does not provide this
       coincapMarketCap: coincapData?.marketCap ?? null,
       coingeckoMarketCap: coingeckoData?.marketCap ?? null,
 

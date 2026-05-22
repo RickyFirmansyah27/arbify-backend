@@ -21,11 +21,6 @@ const roundToHourISO = (isoOrMs) => {
 };
 
 // ─── Source fetchers ─────────────────────────────────────────────────────────
-
-/**
- * Fetch historical hourly kline data from Binance for a symbol.
- * Returns [{ timestamp, price }] or [] on failure.
- */
 const FetchBinanceHistory = async (symbol, limit = 48) => {
   try {
     const response = await withRetry(
@@ -49,18 +44,13 @@ const FetchBinanceHistory = async (symbol, limit = 48) => {
 
     return response.data.map((k) => ({
       timestamp: new Date(k[0]).toISOString(),
-      price: parseFloat(k[4]), // Close price
+      price: parseFloat(k[4]),
     }));
   } catch (error) {
     log.warn(`Failed to fetch Binance historical data for ${symbol} | ${error.message}`);
   }
   return [];
 };
-
-/**
- * Fetch historical hourly data from CoinCap for a slug.
- * Returns [{ timestamp, price }] or [] on failure.
- */
 const FetchCoinCapHistory = async (slug, start, end) => {
   if (!config.coincap.apiKey) {
     log.warn('CoinCap API key not configured — skipping historical fetch');
@@ -97,11 +87,6 @@ const FetchCoinCapHistory = async (slug, start, end) => {
   }
   return [];
 };
-
-/**
- * Fetch historical hourly data from CoinGecko for a slug.
- * Returns [{ timestamp, price }] or [] on failure.
- */
 const FetchCoinGeckoHistory = async (slug, days = 2) => {
   try {
     const response = await withRetry(
@@ -140,21 +125,19 @@ export const SyncHistoricalData = async () => {
   log.info('Starting historical data synchronization from all sources...');
 
   const end = Date.now();
-  const start = end - 48 * 60 * 60 * 1000; // 48 hours ago
+  const start = end - 48 * 60 * 60 * 1000;
   let totalSaved = 0;
 
   for (const coin of COIN_KEYS) {
     const cfg = coinConfig[coin];
     log.info(`Syncing history for ${coin.toUpperCase()}...`);
 
-    // Fetch from all three sources in parallel
     const [binanceData, coincapData, coingeckoData] = await Promise.all([
       FetchBinanceHistory(cfg.binance, 48),
       FetchCoinCapHistory(cfg.coincap, start, end),
       FetchCoinGeckoHistory(cfg.coingecko, 2)
     ]);
 
-    // Merge by hourly timestamp
     const merged = {};
 
     binanceData.forEach((d) => {
@@ -175,7 +158,6 @@ export const SyncHistoricalData = async () => {
       merged[hr].coingecko = d.price;
     });
 
-    // Calculate best deal and save to DB
     for (const [timestamp, prices] of Object.entries(merged)) {
       const activePrices = [];
 
@@ -193,7 +175,6 @@ export const SyncHistoricalData = async () => {
         continue;
       }
 
-      // Find min and max prices across the active sources
       let bestBuy = activePrices[0];
       let bestSell = activePrices[0];
 
@@ -211,7 +192,7 @@ export const SyncHistoricalData = async () => {
 
       const tick = {
         timestamp,
-        symbol: coin + 'usdt', // e.g., 'btcusdt'
+        symbol: coin + 'usdt',
         binance_price: prices.binance ?? null,
         coincap_price: prices.coincap ?? null,
         coingecko_price: prices.coingecko ?? null,

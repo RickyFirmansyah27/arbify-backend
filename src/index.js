@@ -6,10 +6,11 @@ import { ErrorHandler } from './helper/errorHandler.js';
 import { BaseResponse } from './helper/baseResponse.js';
 import { router } from './routes/index.js';
 import { Logger } from './helper/logger.js';
-import { checkDbHealth } from './service/dbService.js';
+import { checkDbHealth, DeleteOlderRealtimeTicks, DeleteOlderTicks } from './service/dbService.js';
 import { StartPricePoller } from './service/aggregatorService.js';
 import { InitBinanceWebSocket } from './service/binanceService.js';
 import { SyncHistoricalData } from './service/historicalService.js';
+import { config } from "./config/globalConfig.js";
 
 const log = Logger.with('Qrypto');
 const PORT = process.env.PORT || 3000;
@@ -47,6 +48,11 @@ globalThis.setInterval(() => {
     log.error(`Periodic historical sync failed: ${err.message}`);
   });
 }, 900000);
+
+globalThis.setInterval(() => {
+  DeleteOlderTicks();
+  DeleteOlderRealtimeTicks();
+}, config.db.cleanupIntervalMs);
 
 serve({
   fetch: app.fetch,

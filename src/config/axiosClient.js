@@ -1,9 +1,6 @@
 import axios from 'axios';
 import 'dotenv/config';
 
-/**
- * DRY helper to create configured Axios instances.
- */
 const createHttpClient = (baseURL, timeoutMs, extraHeaders = {}) => {
   return axios.create({
     baseURL,
@@ -20,7 +17,6 @@ const cleanEnvVar = (val) => {
   return val.trim().replace(/[\r\n]/g, '');
 };
 
-// Clean Base URLs
 let binanceRaw = cleanEnvVar(process.env.BINANCE_BASE_URL || process.env.BINANCE_REST_URL || 'https://api.binance.com/api/v3');
 if (binanceRaw.endsWith('/ticker/24hr')) {
   binanceRaw = binanceRaw.substring(0, binanceRaw.length - '/ticker/24hr'.length);
@@ -30,7 +26,6 @@ const binanceBaseURL = binanceRaw || 'https://api.binance.com/api/v3';
 const coincapBaseURL = cleanEnvVar(process.env.COINCAP_BASE_URL || process.env.COINCAP_REST_URL || 'https://rest.coincap.io/v3');
 const coingeckoBaseURL = cleanEnvVar(process.env.COINGECKO_BASE_URL || process.env.COINGECKO_REST_URL || 'https://api.coingecko.com/api/v3');
 
-// Clean API Keys
 const coincapApiKey = cleanEnvVar(process.env.COINCAP_API_KEY);
 const coingeckoApiKey = cleanEnvVar(process.env.COINGECKO_API_KEY);
 
