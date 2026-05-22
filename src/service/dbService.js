@@ -41,8 +41,10 @@ export const InsertRealtimeTick = async (symbol, price, timestamp) => {
 };
 
 export const QueryHistoryTicks = async (symbol, durationSeconds = 86400) => {
-  const cutoff = Date.now() - durationSeconds * 1000;
   const sym = symbol.toLowerCase();
+  const latestTick = await QueryLatestRealtimeTick(sym);
+  const referenceTime = latestTick ? Number(latestTick.timestamp) : Date.now();
+  const cutoff = referenceTime - durationSeconds * 1000;
   const res = await client.execute({
     sql: QUERIES.GET_REALTIME_HISTORY,
     args: [sym, cutoff],
@@ -61,7 +63,9 @@ export const QueryLatestRealtimeTick = async (symbol) => {
 
 export const QueryDatabaseStats = async (symbol, windowSeconds = 172800) => {
   const sym = symbol.toLowerCase();
-  const cutoff = Date.now() - windowSeconds * 1000;
+  const latestTick = await QueryLatestRealtimeTick(sym);
+  const referenceTime = latestTick ? Number(latestTick.timestamp) : Date.now();
+  const cutoff = referenceTime - windowSeconds * 1000;
   const res = await client.execute({
     sql: QUERIES.GET_PRICE_STATS,
     args: [sym, cutoff],
