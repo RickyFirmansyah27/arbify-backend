@@ -1,6 +1,7 @@
-import { Logger } from './logger.js';
+import { Logger } from '../helper/logger.js';
 
 const log = Logger.with('Error Handler');
+
 export const ErrorHandler = (err, c) => {
   const statusCode = err.statusCode || err.status || 500;
   const message = err.message || 'Internal Server Error';

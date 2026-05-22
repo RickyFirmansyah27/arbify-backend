@@ -4,8 +4,6 @@ import { config } from '../config/globalConfig.js';
 
 const log = Logger.with('Aggregator');
 
-let dataCache = null;
-let cacheTime = 0;
 
 const coinConfig = {
   btc: { binance: 'BTCUSDT', coincap: 'bitcoin', coingecko: 'bitcoin' },
@@ -134,11 +132,6 @@ const FetchCoinGeckoBatch = async () => {
 // ─── Main aggregator ──────────────────────────────────────────────────────────
 
 export const GetMarketDataFromSources = async () => {
-  const now = Date.now();
-  if (dataCache && now - cacheTime < config.cache.ttlMs) {
-    return dataCache;
-  }
-
   const coins = COIN_KEYS;
 
   const [coincapAll, coingeckoAll, ...binanceResults] = await Promise.all([
@@ -178,15 +171,6 @@ export const GetMarketDataFromSources = async () => {
     };
   });
 
-  const hasAnyPrice = coins.some((coin) => {
-    const tickerData = results[coin + 'usdt'];
-    return tickerData?.binance !== null || tickerData?.coincap !== null || tickerData?.coingecko !== null;
-  });
-
-  if (hasAnyPrice) {
-    dataCache = results;
-    cacheTime = now;
-  }
 
   const successfulBinanceFetches = binanceResults.filter(Boolean).length;
   const successfulCoinCapFetches = Object.keys(coincapAll).length;
@@ -220,7 +204,6 @@ export const CheckIntegrationsHealth = async () => {
   return { binance: binanceStatus, coincap: coincapStatus, coingecko: coingeckoStatus, status };
 };
 
-export const GetCachedMarketData = () => dataCache;
 
 export const StartPricePoller = () => {
   log.info('Starting periodic price poller to keep cache fresh');

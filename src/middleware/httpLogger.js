@@ -1,4 +1,5 @@
-import { Logger } from './logger.js';
+import { Logger } from '../helper/logger.js';
+
 const log = Logger;
 
 export const httpLogger = async (c, next) => {

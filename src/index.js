@@ -1,8 +1,8 @@
 import { cors } from "hono/cors";
 import { createFactory } from "hono/factory";
 import { serve } from '@hono/node-server';
-import { httpLogger } from './helper/httpLogger.js';
-import { ErrorHandler } from './helper/errorHandler.js';
+import { httpLogger } from './middleware/httpLogger.js';
+import { ErrorHandler } from './middleware/errorHandler.js';
 import { BaseResponse } from './helper/baseResponse.js';
 import { router } from './routes/index.js';
 import { Logger } from './helper/logger.js';
