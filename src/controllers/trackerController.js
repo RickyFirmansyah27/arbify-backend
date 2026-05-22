@@ -4,12 +4,12 @@ import { BaseResponse } from '../helper/baseResponse.js';
 export const TrackerController = {
   getLatestPrice: async (c) => {
     const symbol = c.req.param('symbol');
-    const tick = QueryLatestRealtimeTick(symbol);
+    const tick = await QueryLatestRealtimeTick(symbol);
     if (!tick) {
       return BaseResponse(c, 'No price tick found for this symbol', 'error', null, 404);
     }
     return BaseResponse(c, 'Successfully retrieved latest price', 'success', {
-      symbol: tick.symbol.toUpperCase(),
+      symbol: String(tick.symbol).toUpperCase(),
       price: tick.price,
       timestamp: Number(tick.timestamp)
     });
@@ -50,7 +50,7 @@ export const TrackerController = {
     const pageSize = Math.min(200, Math.max(1, parseInt(c.req.query('pageSize') || '20', 10)));
     const duration = Math.max(172800, parseInt(c.req.query('duration') || '172800', 10));
 
-    const result = QueryLedger(symbol, duration, page, pageSize);
+    const result = await QueryLedger(symbol, duration, page, pageSize);
     return BaseResponse(c, 'Successfully retrieved tick ledger', 'success', result);
   },
 };

@@ -1,6 +1,6 @@
 import { binanceClient, coincapClient, coingeckoClient, withRetry } from '../config/axiosClient.js';
 import { Logger } from '../helper/logger.js';
-import { InsertTick } from './dbService.js';
+import { InsertTick, InsertHistoricalKline, CountHistoricalKlines } from './dbService.js';
 import { config } from '../config/globalConfig.js';
 
 const log = Logger.with('HistoricalSync');
@@ -192,4 +192,68 @@ export const SyncHistoricalData = async () => {
   }
 
   log.info(`Historical data synchronization complete. Upserted ${totalSaved} records into database.`);
+};
+
+export const SyncHistoricalKlines = async () => {
+  log.info('Checking 30-day historical klines...');
+
+  for (const coin of COIN_KEYS) {
+    const cfg = coinConfig[coin];
+    const binanceSymbol = cfg.binance; // e.g. BTCUSDT
+    const currentCount = await CountHistoricalKlines(binanceSymbol);
+
+    log.info(`Symbol ${binanceSymbol} has ${currentCount} historical klines in DB.`);
+
+    if (Number(currentCount) >= 700) {
+      log.info(`Historical klines for ${binanceSymbol} are already populated. Skipping sync.`);
+      continue;
+    }
+
+    log.info(`Syncing 30 days of historical 1h klines for ${binanceSymbol} from Binance...`);
+
+    try {
+      const response = await withRetry(
+        () => {
+          return binanceClient.get('/klines', {
+            params: { symbol: binanceSymbol, interval: '1h', limit: 720 }
+          });
+        },
+        {
+          maxRetries: 3,
+          baseDelayMs: 1000,
+          onRetry: (error) => {
+            log.debug(`Binance historical klines retrying for ${binanceSymbol} | ${error.message}`);
+          }
+        }
+      );
+
+      if (!Array.isArray(response.data)) {
+        log.warn(`Invalid response format from Binance klines for ${binanceSymbol}`);
+        continue;
+      }
+
+      let inserted = 0;
+      for (const k of response.data) {
+        // k format: [ openTime, open, high, low, close, volume, closeTime, ... ]
+        const openTime = k[0];
+        const openPrice = parseFloat(k[1]);
+        const highPrice = parseFloat(k[2]);
+        const lowPrice = parseFloat(k[3]);
+        const closePrice = parseFloat(k[4]);
+        const volume = parseFloat(k[5]);
+        const closeTime = k[6];
+
+        try {
+          await InsertHistoricalKline(binanceSymbol, openTime, openPrice, highPrice, lowPrice, closePrice, volume, closeTime);
+          inserted++;
+        } catch (err) {
+          log.warn(`Failed to insert historical kline for ${binanceSymbol} at ${openTime}: ${err.message}`);
+        }
+      }
+
+      log.info(`Successfully synced ${inserted} historical klines for ${binanceSymbol}.`);
+    } catch (error) {
+      log.error(`Failed to sync 30-day historical klines for ${binanceSymbol} | ${error.message}`);
+    }
+  }
 };

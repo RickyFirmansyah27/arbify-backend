@@ -1,6 +1,5 @@
 export const DROP_AND_CREATE_TABLES = `
-  DROP TABLE IF EXISTS price_ticks;
-  CREATE TABLE price_ticks (
+  CREATE TABLE IF NOT EXISTS price_ticks (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     timestamp           TEXT    NOT NULL,
     symbol              TEXT    NOT NULL,
@@ -19,8 +18,7 @@ export const DROP_AND_CREATE_TABLES = `
   CREATE INDEX IF NOT EXISTS idx_price_ticks_symbol_timestamp
     ON price_ticks(symbol, timestamp);
 
-  DROP TABLE IF EXISTS realtime_ticks;
-  CREATE TABLE realtime_ticks (
+  CREATE TABLE IF NOT EXISTS realtime_ticks (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     timestamp           INTEGER NOT NULL,
     symbol              TEXT    NOT NULL,
@@ -29,6 +27,32 @@ export const DROP_AND_CREATE_TABLES = `
   );
   CREATE INDEX IF NOT EXISTS idx_realtime_ticks_symbol_timestamp
     ON realtime_ticks(symbol, timestamp);
+
+  CREATE TABLE IF NOT EXISTS historical_klines (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    symbol              TEXT    NOT NULL,
+    open_time           INTEGER NOT NULL,
+    open_price          REAL    NOT NULL,
+    high_price          REAL    NOT NULL,
+    low_price           REAL    NOT NULL,
+    close_price         REAL    NOT NULL,
+    volume              REAL    NOT NULL,
+    close_time          INTEGER NOT NULL,
+    UNIQUE(symbol, open_time)
+  );
+  CREATE INDEX IF NOT EXISTS idx_historical_klines_symbol_time
+    ON historical_klines(symbol, open_time);
+
+  CREATE TABLE IF NOT EXISTS rules (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    name                TEXT    NOT NULL,
+    symbol              TEXT    NOT NULL,
+    rule_type           TEXT    NOT NULL,
+    threshold           REAL    NOT NULL,
+    time_window_hours   INTEGER NOT NULL,
+    is_active           INTEGER NOT NULL DEFAULT 1,
+    created_at          TEXT    NOT NULL
+  );
 `;
 
 export const INSERT_TICK = `
@@ -102,4 +126,48 @@ export const DELETE_OLD_REALTIME_TICKS = `
   WHERE timestamp < ?
 `;
 
+export const DELETE_OLD_HISTORICAL_KLINES = `
+  DELETE FROM historical_klines
+  WHERE open_time < ?
+`;
+
 export const CHECK_VERSION = 'SELECT sqlite_version() AS version';
+
+export const INSERT_HISTORICAL_KLINE = `
+  INSERT OR REPLACE INTO historical_klines (
+    symbol, open_time, open_price, high_price, low_price, close_price, volume, close_time
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+`;
+
+export const GET_HISTORICAL_KLINES = `
+  SELECT * FROM historical_klines
+  WHERE symbol = ? AND open_time >= ? AND open_time <= ?
+  ORDER BY open_time ASC
+`;
+
+export const COUNT_HISTORICAL_KLINES = `
+  SELECT COUNT(*) AS count FROM historical_klines WHERE symbol = ?
+`;
+
+export const INSERT_RULE = `
+  INSERT INTO rules (name, symbol, rule_type, threshold, time_window_hours, is_active, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?)
+`;
+
+export const GET_ALL_RULES = `
+  SELECT * FROM rules ORDER BY id DESC
+`;
+
+export const GET_RULE_BY_ID = `
+  SELECT * FROM rules WHERE id = ?
+`;
+
+export const UPDATE_RULE = `
+  UPDATE rules
+  SET name = ?, symbol = ?, rule_type = ?, threshold = ?, time_window_hours = ?, is_active = ?
+  WHERE id = ?
+`;
+
+export const DELETE_RULE = `
+  DELETE FROM rules WHERE id = ?
+`;

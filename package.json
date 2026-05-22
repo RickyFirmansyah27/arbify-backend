@@ -8,8 +8,8 @@
   },
   "dependencies": {
     "@hono/node-server": "^2.0.3",
+    "@libsql/client": "^0.17.3",
     "axios": "^1.7.2",
-    "better-sqlite3": "^12.10.0",
     "dotenv": "^16.4.5",
     "hono": "^4.9.9",
     "winston": "^3.19.0",

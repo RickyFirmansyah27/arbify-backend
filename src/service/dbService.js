@@ -1,73 +1,72 @@
-import Database from 'better-sqlite3';
-import path from 'node:path';
-import { config } from '../config/globalConfig.js';
+import { createClient } from '@libsql/client';
 import * as QUERIES from '../queries/dbQueries.js';
 
-const dbPath = path.resolve(config.db.path);
-const db = new Database(dbPath);
+const client = createClient({
+  url: process.env.TURSO_DATABASE_URL || 'file:local.db',
+  authToken: process.env.TURSO_AUTH_TOKEN,
+});
 
-db.exec(QUERIES.DROP_AND_CREATE_TABLES);
-
-// ─── Prepared statements ──────────────────────────────────────────────────────
-
-const stmtInsert = db.prepare(QUERIES.INSERT_TICK);
-const stmtStats = db.prepare(QUERIES.GET_PRICE_STATS);
-const stmtLedgerSymbol = db.prepare(QUERIES.GET_LEDGER_BY_SYMBOL);
-const stmtLedgerAll = db.prepare(QUERIES.GET_LEDGER_ALL);
-const stmtLedgerCountSymbol = db.prepare(QUERIES.GET_LEDGER_COUNT_BY_SYMBOL);
-const stmtLedgerCountAll = db.prepare(QUERIES.GET_LEDGER_COUNT_ALL);
-const stmtDeleteOld = db.prepare(QUERIES.DELETE_OLD_TICKS);
-
-const stmtInsertRealtime = db.prepare(QUERIES.INSERT_REALTIME_TICK);
-const stmtRealtimeHistory = db.prepare(QUERIES.GET_REALTIME_HISTORY);
-const stmtDeleteOldRealtime = db.prepare(QUERIES.DELETE_OLD_REALTIME_TICKS);
-const stmtLatestRealtime = db.prepare(QUERIES.GET_LATEST_REALTIME_TICK);
-
-// ─── Public API ───────────────────────────────────────────────────────────────
-
-export const InsertTick = (tick) => {
+export const InsertTick = async (tick) => {
   const received_at = new Date().toISOString();
-  return stmtInsert.run(
-    tick.timestamp,
-    tick.symbol.toLowerCase(),
-    tick.binance_price ?? null,
-    tick.coincap_price ?? null,
-    tick.coingecko_price ?? null,
-    tick.best_buy_price,
-    tick.best_buy_provider,
-    tick.best_sell_price,
-    tick.best_sell_provider,
-    tick.spread,
-    tick.spread_percentage,
-    received_at
-  );
+  return await client.execute({
+    sql: QUERIES.INSERT_TICK,
+    args: [
+      tick.timestamp,
+      tick.symbol.toLowerCase(),
+      tick.binance_price ?? null,
+      tick.coincap_price ?? null,
+      tick.coingecko_price ?? null,
+      tick.best_buy_price,
+      tick.best_buy_provider,
+      tick.best_sell_price,
+      tick.best_sell_provider,
+      tick.spread,
+      tick.spread_percentage,
+      received_at,
+    ],
+  });
 };
 
-export const InsertRealtimeTick = (symbol, price, timestamp) => {
+export const InsertRealtimeTick = async (symbol, price, timestamp) => {
   const received_at = new Date().toISOString();
-  return stmtInsertRealtime.run(
-    Number(timestamp),
-    symbol.toLowerCase(),
-    Number(price),
-    received_at
-  );
+  return await client.execute({
+    sql: QUERIES.INSERT_REALTIME_TICK,
+    args: [
+      Number(timestamp),
+      symbol.toLowerCase(),
+      Number(price),
+      received_at,
+    ],
+  });
 };
 
-export const QueryHistoryTicks = (symbol, durationSeconds = 86400) => {
+export const QueryHistoryTicks = async (symbol, durationSeconds = 86400) => {
   const cutoff = Date.now() - durationSeconds * 1000;
   const sym = symbol.toLowerCase();
-  return stmtRealtimeHistory.all(sym, cutoff);
+  const res = await client.execute({
+    sql: QUERIES.GET_REALTIME_HISTORY,
+    args: [sym, cutoff],
+  });
+  return res.rows;
 };
 
-export const QueryLatestRealtimeTick = (symbol) => {
+export const QueryLatestRealtimeTick = async (symbol) => {
   const sym = symbol.toLowerCase();
-  return stmtLatestRealtime.get(sym);
+  const res = await client.execute({
+    sql: QUERIES.GET_LATEST_REALTIME_TICK,
+    args: [sym],
+  });
+  return res.rows[0] || null;
 };
 
-export const QueryDatabaseStats = (symbol, windowSeconds = 172800) => {
+export const QueryDatabaseStats = async (symbol, windowSeconds = 172800) => {
   const sym = symbol.toLowerCase();
   const cutoff = Date.now() - windowSeconds * 1000;
-  const row = stmtStats.get(sym, cutoff);
+  const res = await client.execute({
+    sql: QUERIES.GET_PRICE_STATS,
+    args: [sym, cutoff],
+  });
+  const row = res.rows[0];
 
   if (!row) {
     return { symbol: symbol.toUpperCase(), min: 0, max: 0, average: 0, count: 0 };
@@ -85,43 +84,175 @@ export const QueryDatabaseStats = (symbol, windowSeconds = 172800) => {
   };
 };
 
-export const QueryLedger = (symbol = 'all', durationSeconds = 172800, page = 1, pageSize = 20) => {
+export const QueryLedger = async (symbol = 'all', durationSeconds = 172800, page = 1, pageSize = 20) => {
   const sym = symbol.toLowerCase();
   const cutoff = new Date(Date.now() - durationSeconds * 1000).toISOString();
   const offset = (page - 1) * pageSize;
 
   if (sym === 'all') {
-    const ticks = stmtLedgerAll.all(cutoff, pageSize, offset);
-    const countRow = stmtLedgerCountAll.get(cutoff);
-    const total = countRow?.total ?? 0;
+    const ticksRes = await client.execute({
+      sql: QUERIES.GET_LEDGER_ALL,
+      args: [cutoff, pageSize, offset],
+    });
+    const countRes = await client.execute({
+      sql: QUERIES.GET_LEDGER_COUNT_ALL,
+      args: [cutoff],
+    });
+    const ticks = ticksRes.rows;
+    const total = countRes.rows[0]?.total ?? 0;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     return { ticks, total, page, pageSize, totalPages };
   }
 
-  const ticks = stmtLedgerSymbol.all(sym, cutoff, pageSize, offset);
-  const countRow = stmtLedgerCountSymbol.get(sym, cutoff);
-  const total = countRow?.total ?? 0;
+  const ticksRes = await client.execute({
+    sql: QUERIES.GET_LEDGER_BY_SYMBOL,
+    args: [sym, cutoff, pageSize, offset],
+  });
+  const countRes = await client.execute({
+    sql: QUERIES.GET_LEDGER_COUNT_BY_SYMBOL,
+    args: [sym, cutoff],
+  });
+  const ticks = ticksRes.rows;
+  const total = countRes.rows[0]?.total ?? 0;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return { ticks, total, page, pageSize, totalPages };
 };
 
-export const DeleteOlderTicks = (durationSeconds = 604800) => {
+export const DeleteOlderTicks = async (durationSeconds = 604800) => {
   const cutoff = new Date(Date.now() - durationSeconds * 1000).toISOString();
-  return stmtDeleteOld.run(cutoff);
+  return await client.execute({
+    sql: QUERIES.DELETE_OLD_TICKS,
+    args: [cutoff],
+  });
 };
 
-export const DeleteOlderRealtimeTicks = (durationSeconds = 7200) => {
+export const DeleteOlderRealtimeTicks = async (durationSeconds = 7200) => {
   const cutoff = Date.now() - durationSeconds * 1000;
-  return stmtDeleteOldRealtime.run(cutoff);
+  return await client.execute({
+    sql: QUERIES.DELETE_OLD_REALTIME_TICKS,
+    args: [cutoff],
+  });
 };
 
-// ─── Health check ─────────────────────────────────────────────────────────────
+export const DeleteOlderHistoricalKlines = async (durationSeconds = 3024000) => {
+  const cutoff = Date.now() - durationSeconds * 1000;
+  return await client.execute({
+    sql: QUERIES.DELETE_OLD_HISTORICAL_KLINES,
+    args: [cutoff],
+  });
+};
 
-export const checkDbHealth = () => {
-  const result = db.prepare(QUERIES.CHECK_VERSION).get();
-  if (!result) {
+// ─── Tema 4: Rule Engine & Backtester Public API ──────────────────────────────
+
+export const InsertHistoricalKline = async (symbol, openTime, openPrice, highPrice, lowPrice, closePrice, volume, closeTime) => {
+  return await client.execute({
+    sql: QUERIES.INSERT_HISTORICAL_KLINE,
+    args: [
+      symbol.toLowerCase(),
+      Number(openTime),
+      Number(openPrice),
+      Number(highPrice),
+      Number(lowPrice),
+      Number(closePrice),
+      Number(volume),
+      Number(closeTime)
+    ]
+  });
+};
+
+export const GetHistoricalKlines = async (symbol, fromTimeMs, toTimeMs) => {
+  let sym = symbol.toLowerCase();
+  if (!sym.endsWith('usdt')) {
+    sym += 'usdt';
+  }
+  const res = await client.execute({
+    sql: QUERIES.GET_HISTORICAL_KLINES,
+    args: [sym, Number(fromTimeMs), Number(toTimeMs)]
+  });
+  return res.rows;
+};
+
+export const CountHistoricalKlines = async (symbol) => {
+  let sym = symbol.toLowerCase();
+  if (!sym.endsWith('usdt')) {
+    sym += 'usdt';
+  }
+  const res = await client.execute({
+    sql: QUERIES.COUNT_HISTORICAL_KLINES,
+    args: [sym]
+  });
+  return res.rows[0]?.count ?? 0;
+};
+
+export const CreateRule = async (rule) => {
+  const created_at = new Date().toISOString();
+  return await client.execute({
+    sql: QUERIES.INSERT_RULE,
+    args: [
+      rule.name,
+      rule.symbol.toLowerCase(),
+      rule.rule_type,
+      Number(rule.threshold),
+      Number(rule.time_window_hours),
+      rule.is_active ?? 1,
+      created_at
+    ]
+  });
+};
+
+export const GetRules = async () => {
+  const res = await client.execute({
+    sql: QUERIES.GET_ALL_RULES
+  });
+  return res.rows;
+};
+
+export const GetRuleById = async (id) => {
+  const res = await client.execute({
+    sql: QUERIES.GET_RULE_BY_ID,
+    args: [id]
+  });
+  return res.rows[0] || null;
+};
+
+export const UpdateRule = async (id, updates) => {
+  return await client.execute({
+    sql: QUERIES.UPDATE_RULE,
+    args: [
+      updates.name,
+      updates.symbol.toLowerCase(),
+      updates.rule_type,
+      Number(updates.threshold),
+      Number(updates.time_window_hours),
+      updates.is_active ?? 1,
+      id
+    ]
+  });
+};
+
+export const DeleteRule = async (id) => {
+  return await client.execute({
+    sql: QUERIES.DELETE_RULE,
+    args: [id]
+  });
+};
+
+export const checkDbHealth = async () => {
+  try {
+    const result = await client.execute(QUERIES.CHECK_VERSION);
+    if (!result.rows[0]) {
+      return false;
+    }
+
+    const statements = QUERIES.DROP_AND_CREATE_TABLES
+      .split(';')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0);
+
+    await client.batch(statements, 'write');
+    return true;
+  } catch {
     return false;
   }
-  return true;
 };

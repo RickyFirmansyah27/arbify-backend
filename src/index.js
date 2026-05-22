@@ -6,10 +6,10 @@ import { ErrorHandler } from './middleware/errorHandler.js';
 import { BaseResponse } from './helper/baseResponse.js';
 import { router } from './routes/index.js';
 import { Logger } from './helper/logger.js';
-import { checkDbHealth, DeleteOlderRealtimeTicks, DeleteOlderTicks } from './service/dbService.js';
+import { checkDbHealth, DeleteOlderRealtimeTicks, DeleteOlderTicks, DeleteOlderHistoricalKlines } from './service/dbService.js';
 import { StartPricePoller } from './service/aggregatorService.js';
 import { InitBinanceWebSocket } from './service/binanceService.js';
-import { SyncHistoricalData } from './service/historicalService.js';
+import { SyncHistoricalData, SyncHistoricalKlines } from './service/historicalService.js';
 import { config } from "./config/globalConfig.js";
 
 const log = Logger.with('Qrypto');
@@ -28,7 +28,7 @@ app.route('/api', router);
 app.onError(ErrorHandler);
 app.notFound((c) => BaseResponse(c, 'Not Found', 'notFound'));
 
-const dbConnected = checkDbHealth();
+const dbConnected = await checkDbHealth();
 if (!dbConnected) {
   log.error('Database connection failed');
   process.exit(1);
@@ -42,6 +42,10 @@ SyncHistoricalData().catch((err) => {
   log.error(`Startup historical sync failed: ${err.message}`);
 });
 
+SyncHistoricalKlines().catch((err) => {
+  log.error(`Startup 30-day historical klines sync failed: ${err.message}`);
+});
+
 globalThis.setInterval(() => {
   SyncHistoricalData().catch((err) => {
     log.error(`Periodic historical sync failed: ${err.message}`);
@@ -51,6 +55,7 @@ globalThis.setInterval(() => {
 globalThis.setInterval(() => {
   DeleteOlderTicks();
   DeleteOlderRealtimeTicks();
+  DeleteOlderHistoricalKlines();
 }, config.db.cleanupIntervalMs);
 
 serve({

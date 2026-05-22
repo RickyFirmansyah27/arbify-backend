@@ -52,3 +52,90 @@ Referer: https://pro.coincap.io/
 User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36 OPR/131.0.0.0
 
 ###
+
+# ─── Tema 4: Rule Engine & Backtester Endpoints ──────────────────────────────
+
+### Get All Rules (Local Backend)
+GET http://localhost:3000/api/rules
+Accept: application/json
+
+###
+
+### Create New Price Drop Percent Alert Rule (Local Backend)
+POST http://localhost:3000/api/rules
+Content-Type: application/json
+
+{
+  "name": "BTC Turun >0.5% Dalam 1 Jam",
+  "symbol": "BTCUSDT",
+  "rule_type": "PRICE_DROP_PERCENT",
+  "threshold": 0.5,
+  "time_window_hours": 1
+}
+
+###
+
+### Create New Price Above Alert Rule (Local Backend)
+POST http://localhost:3000/api/rules
+Content-Type: application/json
+
+{
+  "name": "ETH Diatas $3000",
+  "symbol": "ETHUSDT",
+  "rule_type": "PRICE_ABOVE",
+  "threshold": 3000,
+  "time_window_hours": 0
+}
+
+###
+
+### Get Rule by ID (Local Backend)
+GET http://localhost:3000/api/rules/1
+Accept: application/json
+
+###
+
+### Update Rule (Local Backend)
+PUT http://localhost:3000/api/rules/1
+Content-Type: application/json
+
+{
+  "name": "BTC Turun >1% Dalam 1 Jam",
+  "symbol": "BTCUSDT",
+  "rule_type": "PRICE_DROP_PERCENT",
+  "threshold": 1.0,
+  "time_window_hours": 1,
+  "is_active": 1
+}
+
+###
+
+### Delete Rule (Local Backend)
+DELETE http://localhost:3000/api/rules/2
+Accept: application/json
+
+###
+
+### Run Backtest Simulation for Rule (Local Backend)
+POST http://localhost:3000/api/rules/backtest
+Content-Type: application/json
+
+{
+  "rule_id": 1,
+  "from": "2026-04-22T00:00:00Z",
+  "to": "2026-05-22T23:59:59Z"
+}
+
+###
+
+### Run Backtest Simulation via direct POST /api/backtest
+POST http://localhost:3000/api/backtest
+Content-Type: application/json
+
+{
+  "rule_id": 1,
+  "from": "2026-04-22T00:00:00Z",
+  "to": "2026-05-22T23:59:59Z"
+}
+
+###
