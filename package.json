@@ -1,0 +1,21 @@
+{
+  "name": "qrypto-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/index.js"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.0.3",
+    "axios": "^1.7.2",
+    "better-sqlite3": "^12.10.0",
+    "dotenv": "^16.4.5",
+    "hono": "^4.9.9",
+    "winston": "^3.19.0",
+    "ws": "^8.20.1"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "esbuild": "^0.28.0"
+  }
+}
