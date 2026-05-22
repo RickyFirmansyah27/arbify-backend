@@ -55,7 +55,8 @@ globalThis.setInterval(() => {
 
 serve({
   fetch: app.fetch,
-  port: Number(PORT)
+  port: Number(PORT),
+  hostname: '0.0.0.0',
 }, (info) => {
   log.info(`Server is running on http://localhost:${info.port}`);
 });

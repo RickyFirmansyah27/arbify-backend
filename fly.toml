@@ -1,0 +1,39 @@
+# Fly.io application configuration for qrypto-backend
+# Docs: https://fly.io/docs/reference/configuration/
+
+app = "qrypto-backend"
+primary_region = "sin"
+
+[build]
+
+[env]
+  PORT        = "3000"
+  NODE_ENV    = "production"
+  DB_PATH     = "/data/crypto.db"
+  ALLOW_ORIGIN = "*"
+  CACHE_TTL_MS              = "30000"
+  DB_CLEANUP_INTERVAL_MS    = "15000"
+  DB_HISTORY_WINDOW_SECONDS = "300"
+
+[http_service]
+  internal_port       = 3000
+  force_https         = true
+  auto_stop_machines  = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type       = "connections"
+    hard_limit = 100
+    soft_limit = 80
+
+# Persistent volume for SQLite database
+# Create with: fly volumes create qrypto_data --size 1 --region sin
+[[mounts]]
+  source      = "qrypto_data"
+  destination = "/data"
+
+[[vm]]
+  memory = "2048mb"
+  cpu_kind = "shared"
+  cpus = 1
