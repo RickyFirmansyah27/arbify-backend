@@ -6,9 +6,10 @@ import { ErrorHandler } from './helper/errorHandler.js';
 import { BaseResponse } from './helper/baseResponse.js';
 import { router } from './routes/index.js';
 import { Logger } from './helper/logger.js';
-import { testDbConnection } from './service/dbService.js';
-import { GetMarketDataFromSources } from './service/aggregatorService.js';
+import { checkDbHealth } from './service/dbService.js';
+import { StartPricePoller } from './service/aggregatorService.js';
 import { InitBinanceWebSocket } from './service/binanceService.js';
+import { SyncHistoricalData } from './service/historicalService.js';
 
 const log = Logger.with('Qrypto');
 const PORT = process.env.PORT || 3000;
@@ -23,57 +24,29 @@ app.use('*', cors({
   }
 }));
 app.use("*", httpLogger);
-
 app.route('/api', router);
-
 app.onError(ErrorHandler);
-
 app.notFound((c) => BaseResponse(c, 'Not Found', 'notFound'));
 
-const dbConnected = testDbConnection();
+const dbConnected = checkDbHealth();
 if (!dbConnected) {
   log.error('Database connection failed');
   process.exit(1);
 }
 log.info('Database connection successful');
 
-// Periodically poll REST API prices to keep cache fresh
-const startPricePoller = () => {
-  log.info('Starting periodic price poller to keep cache fresh');
-
-  let consecutiveFailures = 0;
-
-  const runPoller = async () => {
-    try {
-      const data = await GetMarketDataFromSources();
-
-      // Check if we got any real prices back
-      const hasAnyPrice = data && Object.values(data).some(
-        (d) => d?.binance !== null || d?.coincap !== null || d?.coingecko !== null
-      );
-
-      if (hasAnyPrice) {
-        consecutiveFailures = 0;
-        setTimeout(runPoller, 15000);
-      } else {
-        consecutiveFailures += 1;
-        const delay = Math.min(5000 * Math.pow(2, consecutiveFailures), 30000);
-        log.warn(`No prices received — backing off for ${delay / 1000}s (consecutive failures: ${consecutiveFailures})`);
-        setTimeout(runPoller, delay);
-      }
-    } catch (err) {
-      consecutiveFailures += 1;
-      const delay = Math.min(5000 * Math.pow(2, consecutiveFailures), 30000);
-      log.error('Error in price poller execution:', err.message, `| backing off ${delay / 1000}s (failures: ${consecutiveFailures})`);
-      setTimeout(runPoller, delay);
-    }
-  };
-
-  runPoller();
-};
-
-startPricePoller();
+StartPricePoller();
 InitBinanceWebSocket();
+
+SyncHistoricalData().catch((err) => {
+  log.error(`Startup historical sync failed: ${err.message}`);
+});
+
+globalThis.setInterval(() => {
+  SyncHistoricalData().catch((err) => {
+    log.error(`Periodic historical sync failed: ${err.message}`);
+  });
+}, 900000);
 
 serve({
   fetch: app.fetch,
@@ -83,5 +56,3 @@ serve({
 });
 
 export default app;
-
-

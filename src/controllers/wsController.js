@@ -34,8 +34,6 @@ export const StreamController = {
           };
 
           SubscribeToTicks(symbol, tickHandler);
-
-          // Heartbeat every 15s to keep the SSE connection alive
           const heartbeat = setInterval(() => {
             try {
               controller.enqueue(encode(`: heartbeat\n\n`));
@@ -45,7 +43,6 @@ export const StreamController = {
             }
           }, 15000);
 
-          // Cleanup on stream close (client disconnect)
           c.req.raw.signal?.addEventListener('abort', () => {
             log.info(`SSE client disconnected for symbol: ${symbol}`);
             clearInterval(heartbeat);
@@ -59,7 +56,7 @@ export const StreamController = {
           'Content-Type': 'text/event-stream',
           'Cache-Control': 'no-cache',
           'Connection': 'keep-alive',
-          'X-Accel-Buffering': 'no', // disable nginx buffering if proxied
+          'X-Accel-Buffering': 'no',
         },
       }
     );

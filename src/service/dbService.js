@@ -12,8 +12,6 @@ db.exec(QUERIES.DROP_AND_CREATE_TABLES);
 // ─── Prepared statements ──────────────────────────────────────────────────────
 
 const stmtInsert = db.prepare(QUERIES.INSERT_TICK);
-const stmtHistorySymbol = db.prepare(QUERIES.GET_HISTORY_BY_SYMBOL);
-const stmtHistoryAll = db.prepare(QUERIES.GET_HISTORY_ALL);
 const stmtStats = db.prepare(QUERIES.GET_PRICE_STATS);
 const stmtLedgerSymbol = db.prepare(QUERIES.GET_LEDGER_BY_SYMBOL);
 const stmtLedgerAll = db.prepare(QUERIES.GET_LEDGER_ALL);
@@ -21,31 +19,62 @@ const stmtLedgerCountSymbol = db.prepare(QUERIES.GET_LEDGER_COUNT_BY_SYMBOL);
 const stmtLedgerCountAll = db.prepare(QUERIES.GET_LEDGER_COUNT_ALL);
 const stmtDeleteOld = db.prepare(QUERIES.DELETE_OLD_TICKS);
 
+// Realtime-specific prepared statements
+const stmtInsertRealtime = db.prepare(QUERIES.INSERT_REALTIME_TICK);
+const stmtRealtimeHistory = db.prepare(QUERIES.GET_REALTIME_HISTORY);
+const stmtDeleteOldRealtime = db.prepare(QUERIES.DELETE_OLD_REALTIME_TICKS);
+const stmtLatestRealtime = db.prepare(QUERIES.GET_LATEST_REALTIME_TICK);
+
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-// Insert a single Binance WebSocket tick.
-export const InsertTick = (symbol, binancePrice, eventTime) => {
+// Insert a single normalized historical tick.
+export const InsertTick = (tick) => {
   const received_at = new Date().toISOString();
-  return stmtInsert.run(symbol.toLowerCase(), binancePrice, eventTime, received_at);
+  return stmtInsert.run(
+    tick.timestamp,
+    tick.symbol.toLowerCase(),
+    tick.binance_price ?? null,
+    tick.coincap_price ?? null,
+    tick.coingecko_price ?? null,
+    tick.best_buy_price,
+    tick.best_buy_provider,
+    tick.best_sell_price,
+    tick.best_sell_provider,
+    tick.spread,
+    tick.spread_percentage,
+    received_at
+  );
+};
+
+// Insert a high-frequency real-time WebSocket stream tick.
+export const InsertRealtimeTick = (symbol, price, timestamp) => {
+  const received_at = new Date().toISOString();
+  return stmtInsertRealtime.run(
+    Number(timestamp),
+    symbol.toLowerCase(),
+    Number(price),
+    received_at
+  );
 };
 
 // Return all ticks for a symbol within the last durationSeconds seconds.
-// Used by GET /api/price/:symbol/history?duration=N
-// Pass symbol = "all" to get every symbol.
-export const QueryHistoryTicks = (symbol, durationSeconds = 300) => {
-  const cutoff = new Date(Date.now() - durationSeconds * 1000).toISOString();
+// For live SSE streaming charts, we pull from high-frequency realtime_ticks.
+export const QueryHistoryTicks = (symbol, durationSeconds = 86400) => {
+  const cutoff = Date.now() - durationSeconds * 1000;
   const sym = symbol.toLowerCase();
-  if (sym === 'all') {
-    return stmtHistoryAll.all(cutoff);
-  }
-  return stmtHistorySymbol.all(sym, cutoff);
+  return stmtRealtimeHistory.all(sym, cutoff);
 };
 
-// Return min / max / avg / count over the last windowSeconds seconds.
-// Used by GET /api/stats/:symbol?window=N
-export const QueryDatabaseStats = (symbol, windowSeconds = 300) => {
+// Return the latest real-time tick for a symbol.
+export const QueryLatestRealtimeTick = (symbol) => {
   const sym = symbol.toLowerCase();
-  const cutoff = new Date(Date.now() - windowSeconds * 1000).toISOString();
+  return stmtLatestRealtime.get(sym);
+};
+
+// Return min / max / avg / count over the last windowSeconds seconds for realtime_ticks.
+export const QueryDatabaseStats = (symbol, windowSeconds = 172800) => {
+  const sym = symbol.toLowerCase();
+  const cutoff = Date.now() - windowSeconds * 1000;
   const row = stmtStats.get(sym, cutoff);
 
   if (!row) {
@@ -57,17 +86,16 @@ export const QueryDatabaseStats = (symbol, windowSeconds = 300) => {
 
   return {
     symbol: symbol.toUpperCase(),
-    min: row.minPrice,
-    max: row.maxPrice,
-    average: Number((row.avgPrice).toFixed(2)),
+    min: row.minPrice ?? 0,
+    max: row.maxPrice ?? 0,
+    average: row.avgPrice ? Number((row.avgPrice).toFixed(2)) : 0,
     count: row.totalTicks,
   };
 };
 
 // Paginated tick ledger.
-// Used by the analytics dashboard (Tema 5).
 // Returns { ticks, total, page, pageSize, totalPages }
-export const QueryLedger = (symbol = 'all', durationSeconds = 300, page = 1, pageSize = 20) => {
+export const QueryLedger = (symbol = 'all', durationSeconds = 172800, page = 1, pageSize = 20) => {
   const sym = symbol.toLowerCase();
   const cutoff = new Date(Date.now() - durationSeconds * 1000).toISOString();
   const offset = (page - 1) * pageSize;
@@ -88,22 +116,28 @@ export const QueryLedger = (symbol = 'all', durationSeconds = 300, page = 1, pag
   return { ticks, total, page, pageSize, totalPages };
 };
 
-// Delete ticks older than durationSeconds seconds.
-// Called on a recurring interval to maintain the rolling window.
-export const DeleteOlderTicks = (durationSeconds = 300) => {
+// Delete ticks older than durationSeconds seconds from price_ticks.
+export const DeleteOlderTicks = (durationSeconds = 604800) => {
   const cutoff = new Date(Date.now() - durationSeconds * 1000).toISOString();
   return stmtDeleteOld.run(cutoff);
 };
 
+// Delete ticks older than durationSeconds seconds from realtime_ticks (keep 2 hours by default).
+export const DeleteOlderRealtimeTicks = (durationSeconds = 7200) => {
+  const cutoff = Date.now() - durationSeconds * 1000;
+  return stmtDeleteOldRealtime.run(cutoff);
+};
+
 // Rolling-window cleanup — runs every cleanupIntervalMs
 globalThis.setInterval(() => {
-  DeleteOlderTicks(config.db.historyWindowSeconds);
+  DeleteOlderTicks();
+  DeleteOlderRealtimeTicks();
 }, config.db.cleanupIntervalMs);
 
 // ─── Health check ─────────────────────────────────────────────────────────────
 
-export const testDbConnection = () => {
-  const result = db.prepare(QUERIES.TEST_CONNECTION).get();
+export const checkDbHealth = () => {
+  const result = db.prepare(QUERIES.CHECK_VERSION).get();
   if (!result) {
     return false;
   }

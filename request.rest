@@ -1,0 +1,54 @@
+# REST Client Environment Variables
+@coingeckoApiKey = {{$processEnv COINGECKO_API_KEY}}
+@coincapApiKey = {{$processEnv COINCAP_API_KEY}}
+
+### Get Historical 1-Hour BTCUSDT Kline Data (Binance Public API)
+GET https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1h&limit=5
+Accept: application/json
+
+###
+
+### Get Historical 1-Hour ETHUSDT Kline Data (Binance Public API)
+GET https://api.binance.com/api/v3/klines?symbol=ETHUSDT&interval=1h&limit=5
+Accept: application/json
+
+###
+
+### Get Current Market Data (Local Backend Aggregator)
+GET http://localhost:3000/api/market/ticker
+Accept: application/json
+
+###
+
+### Get Integrations Health Status (Local Backend Health)
+GET http://localhost:3000/api/market/health
+Accept: application/json
+
+###
+
+### CoinGecko - Get Historical Market Chart (Hourly automatic for days 2-90)
+GET https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=1&interval=hourly
+Accept: application/json
+x-cg-demo-api-key: {{coingeckoApiKey}}
+
+###
+
+### CoinCap - Get Historical Asset Data (Interval h1 = 1 Hour - v3 API)
+GET https://rest.coincap.io/v3/assets/bitcoin/history?interval=h1&start={{$timestamp -1 d}}000&end={{$timestamp}}000
+Accept: application/json
+Authorization: Bearer {{coincapApiKey}}
+Origin: https://pro.coincap.io
+Referer: https://pro.coincap.io/
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36 OPR/131.0.0.0
+
+###
+
+### CoinCap - Get Bitcoin, Ethereum, Solana Details (Combined - v3 API)
+GET https://rest.coincap.io/v3/assets?ids=bitcoin,ethereum,solana
+Accept: application/json
+Authorization: Bearer {{coincapApiKey}}
+Origin: https://pro.coincap.io
+Referer: https://pro.coincap.io/
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36 OPR/131.0.0.0
+
+###

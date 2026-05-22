@@ -1,0 +1,40 @@
+# Dependency directories
+node_modules/
+jspm_packages/
+.npm/
+.yarn/
+
+# Build outputs and caches
+dist/
+build/
+.cache/
+.eslintcache/
+
+# Local databases and backups
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Environment files and credentials
+.env
+.env.local
+.env.production
+.env.development
+
+# Version control and editor files
+.git/
+.gitignore
+.gitattributes
+.vscode/
+.idea/
+.DS_Store
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Docker files
+Dockerfile
+.dockerignore
+docker-compose*

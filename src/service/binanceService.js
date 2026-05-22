@@ -1,6 +1,6 @@
 import WebSocket from 'ws';
 import { Logger } from '../helper/logger.js';
-import { InsertTick } from './dbService.js';
+import { InsertRealtimeTick } from './dbService.js';
 import { subscribe, unsubscribe, broadcast } from '../utils/websocket.js';
 
 const log = Logger.with('BinanceWS');
@@ -90,9 +90,7 @@ export const InitBinanceWebSocket = () => {
       }
 
       BroadcastTick(symbol, binancePrice, eventTime);
-      InsertTick(symbol, binancePrice, eventTime);
-
-      log.debug(`Logged tick: ${symbol.toUpperCase()} = $${binancePrice}`);
+      InsertRealtimeTick(symbol, binancePrice, eventTime);
     } catch (error) {
       log.error(`Error processing WebSocket message: ${error.message}`);
     }

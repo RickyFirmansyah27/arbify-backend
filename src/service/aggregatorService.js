@@ -31,8 +31,8 @@ const FetchBinancePrice = async (symbol) => {
     return {
       price: parseFloat(tickerData.lastPrice),
       change24h: parseFloat(tickerData.priceChangePercent),
-      volume24h: parseFloat(tickerData.quoteVolume),   // volume denominated in USDT
-      marketCap: null,                                 // not available on ticker endpoint
+      volume24h: parseFloat(tickerData.quoteVolume),
+      marketCap: null,
     };
   } catch (error) {
     log.warn(`Failed to fetch Binance price for ${symbol} | ${error.message}`);
@@ -41,61 +41,53 @@ const FetchBinancePrice = async (symbol) => {
 };
 
 /**
- * Fetch a single asset from CoinCap v3 via GET /assets/{id}.
+ * Fetch all coins from CoinCap in a single batch via GET /assets?ids=bitcoin,ethereum,solana.
  * Full response includes price, 24h change %, 24h volume, and market cap.
- * Returns { price, change24h, volume24h, marketCap } or null on failure.
+ * Returns { btc: {...}, eth: {...}, sol: {...} } — empty obj on failure/skipped.
  */
-const FetchCoinCapAsset = async (slug) => {
+const FetchCoinCapBatch = async () => {
   if (!config.coincap.apiKey) {
     log.warn('CoinCap API key not configured — skipping');
-    return null;
+    return {};
   }
+  const ids = COIN_KEYS.map((coin) => coinConfig[coin].coincap).join(',');
   try {
     const response = await withRetry(
       () => {
-        return coincapClient.get(`/assets/${slug}`);
+        return coincapClient.get('/assets', {
+          params: { ids }
+        });
       },
-      { 
-        maxRetries: 3, 
-        baseDelayMs: 1000, 
+      {
+        maxRetries: 3,
+        baseDelayMs: 1000,
         onRetry: (error) => {
-          log.debug(`CoinCap ${slug} retrying | ${error.message}`);
-        } 
+          log.debug(`CoinCap batch retrying | ${error.message}`);
+        }
       }
     );
-    const assetData = response.data?.data;
-    if (!assetData?.priceUsd) {
-      return null;
+    const assetList = response.data?.data;
+    if (!Array.isArray(assetList)) {
+      return {};
     }
-    return {
-      price: parseFloat(assetData.priceUsd),
-      change24h: parseFloat(assetData.changePercent24Hr ?? 0),
-      volume24h: parseFloat(assetData.volumeUsd24Hr ?? 0),
-      marketCap: parseFloat(assetData.marketCapUsd ?? 0),
-    };
+    const out = {};
+    COIN_KEYS.forEach((coin) => {
+      const slug = coinConfig[coin].coincap;
+      const assetData = assetList.find((item) => item.id === slug);
+      if (assetData?.priceUsd) {
+        out[coin] = {
+          price: parseFloat(assetData.priceUsd),
+          change24h: parseFloat(assetData.changePercent24Hr ?? 0),
+          volume24h: parseFloat(assetData.volumeUsd24Hr ?? 0),
+          marketCap: parseFloat(assetData.marketCapUsd ?? 0),
+        };
+      }
+    });
+    return out;
   } catch (error) {
-    log.warn(`Failed to fetch CoinCap asset for ${slug} | ${error.message}`);
+    log.warn(`Failed to fetch CoinCap asset batch | ${error.message}`);
   }
-  return null;
-};
-
-/**
- * Fetch BTC, ETH, SOL from CoinCap in parallel (3 × /assets/{id}).
- * Returns { btc: {...}, eth: {...}, sol: {...} } — absent keys = failed/skipped.
- */
-const FetchCoinCapAll = async () => {
-  const results = await Promise.all(
-    COIN_KEYS.map((coin) => {
-      return FetchCoinCapAsset(coinConfig[coin].coincap);
-    })
-  );
-  const out = {};
-  COIN_KEYS.forEach((coin, i) => {
-    if (results[i]) {
-      out[coin] = results[i];
-    }
-  });
-  return out;
+  return {};
 };
 
 /**
@@ -121,12 +113,12 @@ const FetchCoinGeckoBatch = async () => {
           },
         });
       },
-      { 
-        maxRetries: 3, 
-        baseDelayMs: 1500, 
+      {
+        maxRetries: 3,
+        baseDelayMs: 1500,
         onRetry: (error) => {
           log.debug(`CoinGecko batch retrying | ${error.message}`);
-        } 
+        }
       }
     );
 
@@ -165,7 +157,7 @@ export const GetMarketDataFromSources = async () => {
 
   // All 3 source groups run in parallel
   const [coincapAll, coingeckoAll, ...binanceResults] = await Promise.all([
-    FetchCoinCapAll(),
+    FetchCoinCapBatch(),
     FetchCoinGeckoBatch(),
     ...coins.map((coin) => {
       return FetchBinancePrice(coinConfig[coin].binance);
@@ -226,14 +218,14 @@ export const GetMarketDataFromSources = async () => {
 // ─── Health check ─────────────────────────────────────────────────────────────
 
 export const CheckIntegrationsHealth = async () => {
-  const [binance, coincap, coingeckoAll] = await Promise.all([
+  const [binance, coincapAll, coingeckoAll] = await Promise.all([
     FetchBinancePrice('BTCUSDT'),
-    FetchCoinCapAsset('bitcoin'),
+    FetchCoinCapBatch(),
     FetchCoinGeckoBatch(),
   ]);
 
   const binanceStatus = binance ? 'UP' : 'DOWN';
-  const coincapStatus = coincap ? 'UP' : 'DOWN';
+  const coincapStatus = (coincapAll && coincapAll.btc) ? 'UP' : 'DOWN';
   const coingeckoStatus = coingeckoAll.bitcoin ? 'UP' : 'DOWN';
 
   let status = 'UP';
@@ -248,3 +240,46 @@ export const CheckIntegrationsHealth = async () => {
 };
 
 export const GetCachedMarketData = () => dataCache;
+
+export const StartPricePoller = () => {
+  log.info('Starting periodic price poller to keep cache fresh');
+
+  let consecutiveFailures = 0;
+
+  const handleFailure = (errorMessage = '', isError = false) => {
+    consecutiveFailures += 1;
+    const delay = Math.min(5000 * Math.pow(2, consecutiveFailures), 30000);
+    const delaySec = delay / 1000;
+
+    if (isError) {
+      log.error(`Error in price poller execution: ${errorMessage} | backing off ${delaySec}s (failures: ${consecutiveFailures})`);
+      setTimeout(runPoller, delay);
+      return;
+    }
+
+    log.warn(`No prices received — backing off for ${delaySec}s (consecutive failures: ${consecutiveFailures})`);
+    setTimeout(runPoller, delay);
+  };
+
+  const runPoller = async () => {
+    try {
+      const data = await GetMarketDataFromSources();
+      const hasAnyPrice = data && Object.values(data).some(
+        (d) => d?.binance !== null || d?.coincap !== null || d?.coingecko !== null
+      );
+
+      if (hasAnyPrice) {
+        consecutiveFailures = 0;
+        setTimeout(runPoller, 15000);
+        return;
+      }
+
+      handleFailure();
+    } catch (err) {
+      handleFailure(err.message, true);
+    }
+  };
+
+  runPoller();
+};
+

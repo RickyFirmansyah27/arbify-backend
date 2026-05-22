@@ -15,23 +15,47 @@ const createHttpClient = (baseURL, timeoutMs, extraHeaders = {}) => {
   });
 };
 
+const cleanEnvVar = (val) => {
+  if (typeof val !== 'string') return '';
+  return val.trim().replace(/[\r\n]/g, '');
+};
+
+// Clean Base URLs
+let binanceRaw = cleanEnvVar(process.env.BINANCE_BASE_URL || process.env.BINANCE_REST_URL || 'https://api.binance.com/api/v3');
+if (binanceRaw.endsWith('/ticker/24hr')) {
+  binanceRaw = binanceRaw.substring(0, binanceRaw.length - '/ticker/24hr'.length);
+}
+const binanceBaseURL = binanceRaw || 'https://api.binance.com/api/v3';
+
+const coincapBaseURL = cleanEnvVar(process.env.COINCAP_BASE_URL || process.env.COINCAP_REST_URL || 'https://rest.coincap.io/v3');
+const coingeckoBaseURL = cleanEnvVar(process.env.COINGECKO_BASE_URL || process.env.COINGECKO_REST_URL || 'https://api.coingecko.com/api/v3');
+
+// Clean API Keys
+const coincapApiKey = cleanEnvVar(process.env.COINCAP_API_KEY);
+const coingeckoApiKey = cleanEnvVar(process.env.COINGECKO_API_KEY);
+
 // ─── HTTP REST Clients ────────────────────────────────────────────────────────
 
 export const binanceClient = createHttpClient(
-  process.env.BINANCE_BASE_URL || 'https://api.binance.com/api/v3',
+  binanceBaseURL,
   Number(process.env.BINANCE_TIMEOUT_MS) || 5000
 );
 
 export const coincapClient = createHttpClient(
-  process.env.COINCAP_BASE_URL || 'https://rest.coincap.io/v3',
+  coincapBaseURL,
   Number(process.env.COINCAP_TIMEOUT_MS) || 10000,
-  { Authorization: `Bearer ${process.env.COINCAP_API_KEY || ''}` }
+  {
+    ...(coincapApiKey ? { Authorization: `Bearer ${coincapApiKey}` } : {}),
+    Origin: 'https://pro.coincap.io',
+    Referer: 'https://pro.coincap.io/',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36 OPR/131.0.0.0'
+  }
 );
 
 export const coingeckoClient = createHttpClient(
-  process.env.COINGECKO_BASE_URL || 'https://api.coingecko.com/api/v3',
+  coingeckoBaseURL,
   Number(process.env.COINGECKO_TIMEOUT_MS) || 12000,
-  { 'x-cg-demo-api-key': process.env.COINGECKO_API_KEY || '' }
+  coingeckoApiKey ? { 'x-cg-demo-api-key': coingeckoApiKey } : {}
 );
 
 // ─── Generic Retry Mechanism ──────────────────────────────────────────────────

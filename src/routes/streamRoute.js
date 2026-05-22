@@ -3,4 +3,4 @@ import { StreamController } from '../controllers/wsController.js';
 
 export const streamRoute = new Hono();
 
-streamRoute.get('/stream', StreamController.streamTicks);
+streamRoute.get('/', StreamController.streamTicks);
