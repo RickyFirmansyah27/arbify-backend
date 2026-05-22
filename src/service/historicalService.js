@@ -37,7 +37,7 @@ const FetchBinanceHistory = async (symbol, limit = 48) => {
         }
       }
     );
-    
+
     if (!Array.isArray(response.data)) {
       return [];
     }
@@ -125,7 +125,7 @@ export const SyncHistoricalData = async () => {
   log.info('Starting historical data synchronization from all sources...');
 
   const end = Date.now();
-  const start = end - 48 * 60 * 60 * 1000;
+  const start = end - 48 * 60 * 60 * 1000; // 48 hours ago
   let totalSaved = 0;
 
   for (const coin of COIN_KEYS) {
@@ -139,54 +139,32 @@ export const SyncHistoricalData = async () => {
     ]);
 
     const merged = {};
+    const sources = [
+      { data: binanceData, name: 'binance' },
+      { data: coincapData, name: 'coincap' },
+      { data: coingeckoData, name: 'coingecko' }
+    ];
 
-    binanceData.forEach((d) => {
-      const hr = roundToHourISO(d.timestamp);
-      merged[hr] ??= {};
-      merged[hr].binance = d.price;
-    });
-
-    coincapData.forEach((d) => {
-      const hr = roundToHourISO(d.timestamp);
-      merged[hr] ??= {};
-      merged[hr].coincap = d.price;
-    });
-
-    coingeckoData.forEach((d) => {
-      const hr = roundToHourISO(d.timestamp);
-      merged[hr] ??= {};
-      merged[hr].coingecko = d.price;
+    sources.forEach(({ data, name }) => {
+      data.forEach((d) => {
+        const hr = roundToHourISO(d.timestamp);
+        merged[hr] ??= {};
+        merged[hr][name] = d.price;
+      });
     });
 
     for (const [timestamp, prices] of Object.entries(merged)) {
-      const activePrices = [];
-
-      if (typeof prices.binance === 'number' && !isNaN(prices.binance)) {
-        activePrices.push({ provider: 'binance', price: prices.binance });
-      }
-      if (typeof prices.coincap === 'number' && !isNaN(prices.coincap)) {
-        activePrices.push({ provider: 'coincap', price: prices.coincap });
-      }
-      if (typeof prices.coingecko === 'number' && !isNaN(prices.coingecko)) {
-        activePrices.push({ provider: 'coingecko', price: prices.coingecko });
-      }
+      const activePrices = ['binance', 'coincap', 'coingecko']
+        .map((provider) => ({ provider, price: prices[provider] }))
+        .filter((p) => typeof p.price === 'number' && !isNaN(p.price));
 
       if (activePrices.length === 0) {
         continue;
       }
 
-      let bestBuy = activePrices[0];
-      let bestSell = activePrices[0];
-
-      activePrices.forEach((p) => {
-        if (p.price < bestBuy.price) {
-          bestBuy = p;
-        }
-        if (p.price > bestSell.price) {
-          bestSell = p;
-        }
-      });
-
+      activePrices.sort((a, b) => a.price - b.price);
+      const bestBuy = activePrices[0];
+      const bestSell = activePrices[activePrices.length - 1];
       const spread = bestSell.price - bestBuy.price;
       const spreadPercentage = bestBuy.price > 0 ? (spread / bestBuy.price) * 100 : 0;
 

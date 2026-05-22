@@ -3,12 +3,9 @@ const log = Logger;
 
 export const httpLogger = async (c, next) => {
   const start = performance.now();
-  
-  let urlClean = c.req.url;
-  try {
-    const parsedUrl = new URL(c.req.url);
-    urlClean = parsedUrl.pathname + parsedUrl.search;
-  } catch (err) {}
+
+  const url = c.req.url;
+  const urlClean = url.includes('://') ? new URL(url).pathname + new URL(url).search : url;
 
   log.http(`Request | ${c.req.method} ${urlClean}`);
 

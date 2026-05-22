@@ -14,7 +14,6 @@ import { config } from "./config/globalConfig.js";
 
 const log = Logger.with('Qrypto');
 const PORT = process.env.PORT || 3000;
-
 const factory = createFactory();
 const app = factory.createApp();
 

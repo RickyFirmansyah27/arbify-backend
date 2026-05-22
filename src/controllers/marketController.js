@@ -6,7 +6,7 @@ export const MarketController = {
     try {
       const data = await GetMarketDataFromSources();
       return BaseResponse(c, 'Successfully retrieved market data', 'success', data);
-    } catch (err) {
+    } catch {
       return BaseResponse(c, 'Failed to fetch market data', 'internalServerError');
     }
   },
@@ -14,7 +14,7 @@ export const MarketController = {
     try {
       const data = await CheckIntegrationsHealth();
       return BaseResponse(c, 'Successfully retrieved integrations health', 'success', data);
-    } catch (err) {
+    } catch {
       return BaseResponse(c, 'Failed to fetch integrations health', 'internalServerError');
     }
   }
