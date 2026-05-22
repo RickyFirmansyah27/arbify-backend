@@ -78,7 +78,7 @@ export const RuleController = {
 
       const body = await c.req.json();
       const name = body.name ?? existing.name;
-      const symbol = (body.symbol ?? existing.symbol).toLowerCase();
+      const symbol = (body.symbol ?? String(existing.symbol)).toLowerCase();
       const rule_type = body.rule_type ?? existing.rule_type;
       const threshold = body.threshold !== undefined ? Number(body.threshold) : existing.threshold;
       const time_window_hours = body.time_window_hours !== undefined ? Number(body.time_window_hours) : existing.time_window_hours;
