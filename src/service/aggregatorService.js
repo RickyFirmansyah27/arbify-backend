@@ -195,6 +195,46 @@ let latestHealthStatus = {
 };
 let activeMarketDataPromise = null;
 
+const COOLDOWN_DURATION_MS = 5 * 60 * 1000; // 5 minutes
+const apiFailures = {};
+const apiCooldowns = {};
+
+/**
+ * Executes a fetch function with circuit breaker protection.
+ * @param {string} source
+ * @param {() => Promise<object>} fetchFn
+ * @returns {Promise<object>}
+ */
+const withCircuitBreaker = async (source, fetchFn) => {
+  apiCooldowns[source] ??= 0;
+  apiFailures[source] ??= 0;
+
+  if (Date.now() < apiCooldowns[source]) {
+    log.info(`Exchange ${source} API is in cooldown state. Skipping network fetch.`);
+    return {};
+  }
+
+  try {
+    const data = await fetchFn();
+    const hasKeys = data && Object.keys(data).length > 0;
+    if (hasKeys) {
+      apiFailures[source] = 0;
+      return data;
+    } else {
+      throw new Error(`Empty batch data received from ${source}`);
+    }
+  } catch (error) {
+    const err = /** @type {any} */ (error);
+    apiFailures[source]++;
+    log.warn(`Circuit breaker warning: ${source} fetch failed (${apiFailures[source]}/3) | ${err.message}`);
+    if (apiFailures[source] >= 3) {
+      apiCooldowns[source] = Date.now() + COOLDOWN_DURATION_MS;
+      log.warn(`CRITICAL: Exchange ${source} entered cooldown for 5 minutes due to consecutive failures.`);
+    }
+    return {};
+  }
+};
+
 // ─── Main aggregator ──────────────────────────────────────────────────────────
 
 export const GetMarketDataFromSources = async () => {
@@ -207,7 +247,7 @@ export const GetMarketDataFromSources = async () => {
     try {
       const coins = COIN_KEYS;
 
-      // Make exactly 1 REST request per CEX batch
+      // Make exactly 1 REST request per CEX batch with circuit breaker protection
       const [
         binanceBatch,
         bybitBatch,
@@ -217,13 +257,13 @@ export const GetMarketDataFromSources = async () => {
         rekuBatch,
         pintuBatch
       ] = await Promise.all([
-        FetchBinanceBatch(),
-        FetchBybitBatch(),
-        FetchGateioBatch(),
-        FetchTokocryptoBatch(),
-        FetchIndodaxBatch(),
-        FetchRekuBatch(),
-        FetchPintuBatch()
+        withCircuitBreaker('binance', FetchBinanceBatch),
+        withCircuitBreaker('bybit', FetchBybitBatch),
+        withCircuitBreaker('gateio', FetchGateioBatch),
+        withCircuitBreaker('tokocrypto', FetchTokocryptoBatch),
+        withCircuitBreaker('indodax', FetchIndodaxBatch),
+        withCircuitBreaker('reku', FetchRekuBatch),
+        withCircuitBreaker('pintu', FetchPintuBatch)
       ]);
 
       const usdIdrRate = await FetchUSDIDR();

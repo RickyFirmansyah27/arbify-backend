@@ -119,8 +119,9 @@ const ScheduleReconnect = () => {
   isReconnecting = true;
   reconnectAttempts++;
 
-  const delay = Math.min(5000 * Math.pow(2, reconnectAttempts - 1), 60000);
-  const delaySec = delay / 1000;
+  // Add random jitter of 0-2000ms to reconnect delay to avoid synchronization issues
+  const delay = Math.min(5000 * Math.pow(2, reconnectAttempts - 1) + Math.floor(Math.random() * 2000), 60000);
+  const delaySec = (delay / 1000).toFixed(1);
   log.info(`Bybit Auto-reconnect triggered. Retrying in ${delaySec}s (attempt #${reconnectAttempts})...`);
 
   if (reconnectTimer) {

@@ -21,8 +21,13 @@ const app = factory.createApp();
 
 app.use('*', cors({
   origin: (origin, c) => {
-    const originUrl = c.env?.ALLOW_ORIGIN || '*';
-    return originUrl;
+    const allowOrigin = process.env.ALLOW_ORIGIN || c.env?.ALLOW_ORIGIN || '*';
+    if (allowOrigin === '*') return '*';
+    const allowedOrigins = allowOrigin.split(',').map((o) => o.trim());
+    if (origin && allowedOrigins.includes(origin)) {
+      return origin;
+    }
+    return allowedOrigins[0]; // fallback to the first listed origin
   }
 }));
 app.use("*", httpLogger);
@@ -65,7 +70,7 @@ const historicalSyncIntervalId = globalThis.setInterval(() => {
   SyncHistoricalData().catch((err) => {
     log.error(`Periodic historical sync failed: ${err.message}`);
   });
-}, 900000);
+}, 3600000); // sync historical data every 1 hour to optimize Turso writes and API rate limits
 
 const ledgerCleanupIntervalId = globalThis.setInterval(() => {
   DeleteOlderTicks().catch((err) => {

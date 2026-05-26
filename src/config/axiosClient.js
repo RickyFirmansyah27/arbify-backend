@@ -1,11 +1,14 @@
 import axios from 'axios';
 import 'dotenv/config';
 
+const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
+
 const createHttpClient = (baseURL, timeoutMs, extraHeaders = {}) => {
   return axios.create({
     baseURL,
     timeout: timeoutMs,
     headers: {
+      'User-Agent': BROWSER_UA,
       accept: 'application/json',
       ...extraHeaders,
     },
@@ -139,7 +142,8 @@ export const withRetry = async (executeCall, options = {}) => {
         onRetry(err, attempt);
       }
 
-      const delay = baseDelayMilliseconds * attempt;
+      // Add random jitter of 0-500ms to avoid thundering herd problem
+      const delay = baseDelayMilliseconds * attempt + Math.floor(Math.random() * 500);
       await new Promise((resolve) => {
         setTimeout(resolve, delay);
       });
