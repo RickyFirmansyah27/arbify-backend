@@ -15,7 +15,7 @@ import { StartSpreadScanner } from './service/scannerService.js';
 import { StartTelegramBotPoller, StopTelegramBotPoller } from './service/telegramService.js';
 import { config } from "./config/globalConfig.js";
 
-const log = Logger.with('Qrypto');
+const log = Logger.with('Arbify');
 const PORT = process.env.PORT || 3000;
 const factory = createFactory();
 const app = factory.createApp();
