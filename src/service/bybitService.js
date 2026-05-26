@@ -96,8 +96,6 @@ export const InitBybitWebSocket = () => {
         timestamp: Number(eventTime),
       };
       broadcast(symbol.toLowerCase(), payloadBroadcast);
-      
-      log.debug(`Bybit WS tick: ${symbol.toUpperCase()} = $${bybitPrice} | ${eventTime}`);
     } catch (error) {
       log.error(`Error processing Bybit WebSocket message: ${error.message}`);
     }
