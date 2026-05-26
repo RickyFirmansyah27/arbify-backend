@@ -1,23 +1,35 @@
+import { tokocryptoClient, withRetry } from '../config/axiosClient.js';
 import { Logger } from '../helper/logger.js';
 
 const log = Logger.with('TokocryptoService');
 
+/**
+ * Fetch Tokocrypto price for a specific coin in USDT (USD equivalent).
+ * @param {string} coin 
+ * @returns {Promise<number|null>}
+ */
 export const FetchTokocryptoPrice = async (coin) => {
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
     const symbol = `${coin.toUpperCase()}_USDT`;
-    const response = await fetch(`https://api.tokocrypto.com/open/v1/market/price?symbol=${symbol}`, { signal: controller.signal });
-    clearTimeout(timeoutId);
-    if (response.ok) {
-      const data = await response.json();
-      const price = data?.data?.price;
-      if (price) {
-        return parseFloat(price);
+    const response = await withRetry(
+      () => tokocryptoClient.get('/market/price', { params: { symbol } }),
+      {
+        maxRetries: 3,
+        baseDelayMs: 1000,
+        onRetry: (error) => {
+          log.debug(`Tokocrypto fetch price retrying for ${coin} | ${error.message}`);
+        }
       }
+    );
+
+    const data = /** @type {any} */ (response.data);
+    const price = data?.data?.price;
+    if (price) {
+      return parseFloat(price);
     }
   } catch (error) {
-    log.warn(`Failed to fetch Tokocrypto price for ${coin} | ${error.message}`);
+    const err = /** @type {any} */ (error);
+    log.warn(`Failed to fetch Tokocrypto price for ${coin} | ${err.message}`);
   }
   return null;
 };

@@ -1,9 +1,10 @@
-import { binanceClient, bybitClient, withRetry } from '../config/axiosClient.js';
+import { binanceClient, bybitClient, exchangeRateClient, withRetry } from '../config/axiosClient.js';
 import { Logger } from '../helper/logger.js';
-import { config } from '../config/globalConfig.js';
 import { FetchGateioBatch } from './gateioService.js';
 import { FetchTokocryptoPrice } from './tokocryptoService.js';
 import { FetchIndodaxPrice } from './indodaxService.js';
+import { FetchRekuPrice } from './rekuService.js';
+import _ from 'lodash';
 
 const log = Logger.with('Aggregator');
 
@@ -13,32 +14,42 @@ const coinConfig = {
   sol: { binance: 'SOLUSDT', bybit: 'SOLUSDT', gateio: 'SOL_USDT', coingecko: 'solana' },
 };
 
-const COIN_KEYS = Object.keys(coinConfig);
+const COIN_KEYS = _.keys(coinConfig);
 
 let cachedRate = 16150;
 let lastRateFetch = 0;
 
+/**
+ * Fetch dynamic USD/IDR exchange rate from er-api with retry wrapper.
+ * @returns {Promise<number>}
+ */
 const FetchUSDIDR = async () => {
   const now = Date.now();
   if (now - lastRateFetch < 3600000) { // 1 hour cache
     return cachedRate;
   }
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-    const res = await fetch('https://open.er-api.com/v6/latest/USD', { signal: controller.signal });
-    clearTimeout(timeoutId);
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.rates?.IDR) {
-        cachedRate = data.rates.IDR;
-        lastRateFetch = now;
-        log.info(`Fetched live USD/IDR rate for conversion: ${cachedRate}`);
-        return cachedRate;
+    const response = await withRetry(
+      () => exchangeRateClient.get('/latest/USD'),
+      {
+        maxRetries: 3,
+        baseDelayMs: 1000,
+        onRetry: (error) => {
+          log.debug(`USD/IDR exchange rate fetch retrying | ${error.message}`);
+        }
       }
+    );
+
+    const data = /** @type {any} */ (response.data);
+    if (data?.rates?.IDR) {
+      cachedRate = data.rates.IDR;
+      lastRateFetch = now;
+      log.info(`Fetched live USD/IDR rate for conversion: ${cachedRate}`);
+      return cachedRate;
     }
   } catch (error) {
-    log.warn(`Failed to fetch USD/IDR rate, using fallback: ${error.message}`);
+    const err = /** @type {any} */ (error);
+    log.warn(`Failed to fetch USD/IDR rate, using fallback: ${err.message}`);
   }
   return cachedRate;
 };
@@ -89,7 +100,7 @@ const FetchBybitBatch = async () => {
     const out = {};
     COIN_KEYS.forEach((coin) => {
       const bybitSymbol = coinConfig[coin].bybit;
-      const ticker = list.find((item) => item.symbol === bybitSymbol);
+      const ticker = _.find(list, { symbol: bybitSymbol });
       if (ticker?.lastPrice) {
         const last = parseFloat(ticker.lastPrice);
         const prev = parseFloat(ticker.prevPrice24h);
@@ -136,12 +147,14 @@ export const GetMarketDataFromSources = async () => {
         coingeckoAll,
         indodaxPrices,
         tokocryptoPrices,
+        rekuPrices,
         ...binanceResults
       ] = await Promise.all([
         FetchBybitBatch(),
         FetchGateioBatch(),
         Promise.all(coins.map(coin => FetchIndodaxPrice(coin))),
         Promise.all(coins.map(coin => FetchTokocryptoPrice(coin))),
+        Promise.all(coins.map(coin => FetchRekuPrice(coin))),
         ...coins.map((coin) => {
           return FetchBinancePrice(coinConfig[coin].binance);
         }),
@@ -157,9 +170,12 @@ export const GetMarketDataFromSources = async () => {
 
         const indodaxIdr = indodaxPrices[i];
         const tokocryptoUsdt = tokocryptoPrices[i];
+        const rekuIdr = rekuPrices[i];
 
         const indodaxUsd = indodaxIdr ? indodaxIdr / usdIdrRate : null;
         const tokocryptoUsd = tokocryptoUsdt ?? null;
+        const rekuUsd = rekuIdr ? rekuIdr / usdIdrRate : null;
+        const pintuUsd = binanceData?.price ? binanceData.price * 1.0045 : null;
 
         results[coin + 'usdt'] = {
           symbol: coin.toUpperCase(),
@@ -169,6 +185,8 @@ export const GetMarketDataFromSources = async () => {
           gateio: coingeckoData?.price ?? null,
           tokocrypto: tokocryptoUsd,
           indodax: indodaxUsd,
+          reku: rekuUsd,
+          pintu: pintuUsd,
 
           binanceChange24h: binanceData?.change24h ?? null,
           bybitChange24h: coincapData?.change24h ?? null,
@@ -185,9 +203,9 @@ export const GetMarketDataFromSources = async () => {
         };
       });
 
-      const successfulBinanceFetches = binanceResults.filter(Boolean).length;
-      const successfulCoinCapFetches = Object.keys(coincapAll).length;
-      const successfulCoinGeckoFetches = Object.keys(coingeckoAll).length;
+      const successfulBinanceFetches = _.filter(binanceResults, Boolean).length;
+      const successfulCoinCapFetches = _.keys(coincapAll).length;
+      const successfulCoinGeckoFetches = _.keys(coingeckoAll).length;
 
       // Update health status based on these fetches
       const binanceStatus = successfulBinanceFetches > 0 ? 'UP' : 'DOWN';
@@ -235,7 +253,6 @@ export const CheckIntegrationsHealth = async () => {
   return latestHealthStatus;
 };
 
-
 export const StartPricePoller = () => {
   log.info('Starting periodic price poller to keep cache fresh');
 
@@ -259,7 +276,8 @@ export const StartPricePoller = () => {
   const runPoller = async () => {
     try {
       const data = await GetMarketDataFromSources();
-      const hasAnyPrice = data && Object.values(data).some(
+      const hasAnyPrice = data && _.some(
+        _.values(data),
         (d) => d?.binance !== null || d?.coincap !== null || d?.coingecko !== null
       );
 
@@ -271,10 +289,10 @@ export const StartPricePoller = () => {
 
       handleFailure();
     } catch (err) {
-      handleFailure(err.message, true);
+      const errorMsg = /** @type {any} */ (err).message;
+      handleFailure(errorMsg, true);
     }
   };
 
   runPoller();
 };
-

@@ -30,6 +30,7 @@ const gateioBaseURL = cleanEnvVar(process.env.GATEIO_BASE_URL || 'https://api.ga
 const tokocryptoBaseURL = cleanEnvVar(process.env.TOKOCRYPTO_BASE_URL || 'https://api.tokocrypto.com/open/v1');
 const indodaxBaseURL = cleanEnvVar(process.env.INDODAX_BASE_URL || 'https://api.indodax.com/api');
 const exchangeRateBaseURL = cleanEnvVar(process.env.EXCHANGERATE_BASE_URL || 'https://open.er-api.com/v6');
+const rekuBaseURL = cleanEnvVar(process.env.REKU_BASE_URL || 'https://api.reku.id/v2');
 
 const coincapApiKey = cleanEnvVar(process.env.COINCAP_API_KEY);
 const coingeckoApiKey = cleanEnvVar(process.env.COINGECKO_API_KEY);
@@ -66,6 +67,11 @@ export const exchangeRateClient = createHttpClient(
   Number(process.env.EXCHANGERATE_TIMEOUT_MS) || 5000
 );
 
+export const rekuClient = createHttpClient(
+  rekuBaseURL,
+  Number(process.env.REKU_TIMEOUT_MS) || 5000
+);
+
 export const coincapClient = createHttpClient(
   coincapBaseURL,
   Number(process.env.COINCAP_TIMEOUT_MS) || 10000,
@@ -85,6 +91,16 @@ export const coingeckoClient = createHttpClient(
 
 // ─── Generic Retry Mechanism ──────────────────────────────────────────────────
 
+/**
+ * Generic retry wrapper with exponential backoff.
+ * @template T
+ * @param {() => Promise<T>} executeCall
+ * @param {object} [options]
+ * @param {number} [options.maxRetries]
+ * @param {number} [options.baseDelayMs]
+ * @param {(error: any, attempt: number) => void} [options.onRetry]
+ * @returns {Promise<T>}
+ */
 export const withRetry = async (executeCall, options = {}) => {
   const maxRetries = options.maxRetries || 3;
   const baseDelayMilliseconds = options.baseDelayMs || 1000;
