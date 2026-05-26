@@ -1,14 +1,13 @@
-import { binanceClient, coincapClient, coingeckoClient, withRetry } from '../config/axiosClient.js';
+import { binanceClient, bybitClient, coingeckoClient, withRetry } from '../config/axiosClient.js';
 import { Logger } from '../helper/logger.js';
 import { config } from '../config/globalConfig.js';
 
 const log = Logger.with('Aggregator');
 
-
 const coinConfig = {
-  btc: { binance: 'BTCUSDT', coincap: 'bitcoin', coingecko: 'bitcoin' },
-  eth: { binance: 'ETHUSDT', coincap: 'ethereum', coingecko: 'ethereum' },
-  sol: { binance: 'SOLUSDT', coincap: 'solana', coingecko: 'solana' },
+  btc: { binance: 'BTCUSDT', bybit: 'BTCUSDT', coingecko: 'bitcoin' },
+  eth: { binance: 'ETHUSDT', bybit: 'ETHUSDT', coingecko: 'ethereum' },
+  sol: { binance: 'SOLUSDT', bybit: 'SOLUSDT', coingecko: 'solana' },
 };
 
 const COIN_KEYS = Object.keys(coinConfig);
@@ -34,47 +33,48 @@ const FetchBinancePrice = async (symbol) => {
   return null;
 };
 
-const FetchCoinCapBatch = async () => {
-  if (!config.coincap.apiKey) {
-    log.warn('CoinCap API key not configured — skipping');
-    return {};
-  }
-  const ids = COIN_KEYS.map((coin) => coinConfig[coin].coincap).join(',');
+const FetchBybitBatch = async () => {
   try {
     const response = await withRetry(
       () => {
-        return coincapClient.get('/assets', {
-          params: { ids }
+        return bybitClient.get('/market/tickers', {
+          params: { category: 'linear' }
         });
       },
       {
         maxRetries: 3,
         baseDelayMs: 1000,
         onRetry: (error) => {
-          log.debug(`CoinCap batch retrying | ${error.message}`);
+          log.debug(`Bybit batch tickers retrying | ${error.message}`);
         }
       }
     );
-    const assetList = response.data?.data;
-    if (!Array.isArray(assetList)) {
+
+    const list = response.data?.result?.list;
+    if (!Array.isArray(list)) {
       return {};
     }
+
     const out = {};
     COIN_KEYS.forEach((coin) => {
-      const slug = coinConfig[coin].coincap;
-      const assetData = assetList.find((item) => item.id === slug);
-      if (assetData?.priceUsd) {
+      const bybitSymbol = coinConfig[coin].bybit;
+      const ticker = list.find((item) => item.symbol === bybitSymbol);
+      if (ticker?.lastPrice) {
+        const last = parseFloat(ticker.lastPrice);
+        const prev = parseFloat(ticker.prevPrice24h);
+        const changePercent = prev > 0 ? ((last - prev) / prev) * 100 : 0;
+
         out[coin] = {
-          price: parseFloat(assetData.priceUsd),
-          change24h: parseFloat(assetData.changePercent24Hr ?? 0),
-          volume24h: parseFloat(assetData.volumeUsd24Hr ?? 0),
-          marketCap: parseFloat(assetData.marketCapUsd ?? 0),
+          price: last,
+          change24h: changePercent,
+          volume24h: parseFloat(ticker.volume24h ?? 0),
+          marketCap: 0,
         };
       }
     });
     return out;
   } catch (error) {
-    log.warn(`Failed to fetch CoinCap asset batch | ${error.message}`);
+    log.warn(`Failed to fetch Bybit ticker batch | ${error.message}`);
   }
   return {};
 };
@@ -151,7 +151,7 @@ export const GetMarketDataFromSources = async () => {
       const coins = COIN_KEYS;
 
       const [coincapAll, coingeckoAll, ...binanceResults] = await Promise.all([
-        FetchCoinCapBatch(),
+        FetchBybitBatch(),
         FetchCoinGeckoBatch(),
         ...coins.map((coin) => {
           return FetchBinancePrice(coinConfig[coin].binance);
@@ -211,7 +211,7 @@ export const GetMarketDataFromSources = async () => {
         status
       };
 
-      log.info(`Market data refreshed | Binance: ${successfulBinanceFetches}/${coins.length} | CoinCap: ${successfulCoinCapFetches}/${coins.length} | CoinGecko: ${successfulCoinGeckoFetches}/${coins.length}`);
+      log.info(`Market data refreshed | Binance: ${successfulBinanceFetches}/${coins.length} | Bybit: ${successfulCoinCapFetches}/${coins.length} | CoinGecko: ${successfulCoinGeckoFetches}/${coins.length}`);
 
       latestMarketData = results;
       return results;

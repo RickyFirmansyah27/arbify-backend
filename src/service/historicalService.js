@@ -1,4 +1,4 @@
-import { binanceClient, coincapClient, coingeckoClient, withRetry } from '../config/axiosClient.js';
+import { binanceClient, bybitClient, coingeckoClient, withRetry } from '../config/axiosClient.js';
 import { Logger } from '../helper/logger.js';
 import { InsertTick, InsertHistoricalKline, CountHistoricalKlines } from './dbService.js';
 import { config } from '../config/globalConfig.js';
@@ -6,9 +6,9 @@ import { config } from '../config/globalConfig.js';
 const log = Logger.with('HistoricalSync');
 
 const coinConfig = {
-  btc: { binance: 'BTCUSDT', coincap: 'bitcoin', coingecko: 'bitcoin' },
-  eth: { binance: 'ETHUSDT', coincap: 'ethereum', coingecko: 'ethereum' },
-  sol: { binance: 'SOLUSDT', coincap: 'solana', coingecko: 'solana' },
+  btc: { binance: 'BTCUSDT', bybit: 'BTCUSDT', coingecko: 'bitcoin' },
+  eth: { binance: 'ETHUSDT', bybit: 'ETHUSDT', coingecko: 'ethereum' },
+  sol: { binance: 'SOLUSDT', bybit: 'SOLUSDT', coingecko: 'solana' },
 };
 
 const COIN_KEYS = Object.keys(coinConfig);
@@ -51,39 +51,34 @@ const FetchBinanceHistory = async (symbol, limit = 48) => {
   }
   return [];
 };
-const FetchCoinCapHistory = async (slug, start, end) => {
-  if (!config.coincap.apiKey) {
-    log.warn('CoinCap API key not configured — skipping historical fetch');
-    return [];
-  }
-
+const FetchBybitHistory = async (symbol, limit = 48) => {
   try {
     const response = await withRetry(
       () => {
-        return coincapClient.get(`/assets/${slug}/history`, {
-          params: { interval: 'h1', start, end }
+        return bybitClient.get('/market/kline', {
+          params: { category: 'linear', symbol: symbol.toUpperCase(), interval: '60', limit }
         });
       },
       {
         maxRetries: 3,
         baseDelayMs: 1000,
         onRetry: (error) => {
-          log.debug(`CoinCap history retrying for ${slug} | ${error.message}`);
+          log.debug(`Bybit history retrying for ${symbol} | ${error.message}`);
         }
       }
     );
 
-    const assetHistory = response.data?.data;
-    if (!Array.isArray(assetHistory)) {
+    const list = response.data?.result?.list;
+    if (!Array.isArray(list)) {
       return [];
     }
 
-    return assetHistory.map((item) => ({
-      timestamp: new Date(item.time).toISOString(),
-      price: parseFloat(item.priceUsd)
+    return list.map((k) => ({
+      timestamp: new Date(Number(k[0])).toISOString(),
+      price: parseFloat(k[4]), // Close price
     }));
   } catch (error) {
-    log.warn(`Failed to fetch CoinCap historical data for ${slug} | ${error.message}`);
+    log.warn(`Failed to fetch Bybit historical data for ${symbol} | ${error.message}`);
   }
   return [];
 };
@@ -134,7 +129,7 @@ export const SyncHistoricalData = async () => {
 
     const [binanceData, coincapData, coingeckoData] = await Promise.all([
       FetchBinanceHistory(cfg.binance, 48),
-      FetchCoinCapHistory(cfg.coincap, start, end),
+      FetchBybitHistory(cfg.bybit, 48),
       FetchCoinGeckoHistory(cfg.coingecko, 2)
     ]);
 

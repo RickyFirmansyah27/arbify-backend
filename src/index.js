@@ -9,6 +9,7 @@ import { Logger } from './helper/logger.js';
 import { checkDbHealth, DeleteOlderTicks, DeleteOlderHistoricalKlines } from './service/dbService.js';
 import { StartPricePoller } from './service/aggregatorService.js';
 import { InitBinanceWebSocket, CloseBinanceWebSocket } from './service/binanceService.js';
+import { InitBybitWebSocket, CloseBybitWebSocket } from './service/bybitService.js';
 import { SyncHistoricalData, SyncHistoricalKlines } from './service/historicalService.js';
 import { config } from "./config/globalConfig.js";
 
@@ -37,6 +38,7 @@ log.info('Database connection successful');
 
 StartPricePoller();
 InitBinanceWebSocket();
+InitBybitWebSocket();
 
 globalThis.setTimeout(() => {
   log.info('Starting delayed historical data sync in background...');
@@ -74,6 +76,7 @@ const shutdown = (signal) => {
   clearInterval(ledgerCleanupIntervalId);
   clearInterval(historicalCleanupIntervalId);
   CloseBinanceWebSocket();
+  CloseBybitWebSocket();
   process.exit(0);
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));

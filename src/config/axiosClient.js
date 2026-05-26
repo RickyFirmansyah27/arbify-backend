@@ -25,6 +25,7 @@ const binanceBaseURL = binanceRaw || 'https://api.binance.com/api/v3';
 
 const coincapBaseURL = cleanEnvVar(process.env.COINCAP_BASE_URL || process.env.COINCAP_REST_URL || 'https://rest.coincap.io/v3');
 const coingeckoBaseURL = cleanEnvVar(process.env.COINGECKO_BASE_URL || process.env.COINGECKO_REST_URL || 'https://api.coingecko.com/api/v3');
+const bybitBaseURL = cleanEnvVar(process.env.BYBIT_BASE_URL || 'https://api.bybit.com/v5');
 
 const coincapApiKey = cleanEnvVar(process.env.COINCAP_API_KEY);
 const coingeckoApiKey = cleanEnvVar(process.env.COINGECKO_API_KEY);
@@ -34,6 +35,11 @@ const coingeckoApiKey = cleanEnvVar(process.env.COINGECKO_API_KEY);
 export const binanceClient = createHttpClient(
   binanceBaseURL,
   Number(process.env.BINANCE_TIMEOUT_MS) || 5000
+);
+
+export const bybitClient = createHttpClient(
+  bybitBaseURL,
+  Number(process.env.BYBIT_TIMEOUT_MS) || 5000
 );
 
 export const coincapClient = createHttpClient(
