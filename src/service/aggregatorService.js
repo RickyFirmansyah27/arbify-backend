@@ -366,3 +366,17 @@ export const StartPricePoller = () => {
 
   runPoller();
 };
+
+// ─── Cache Accessors (for scanner and other consumers) ────────────────────────
+
+/**
+ * Returns the latest cached market data snapshot synchronously.
+ * @returns {typeof latestMarketData}
+ */
+export const GetCachedMarketData = () => latestMarketData;
+
+/**
+ * Returns the latest cached USD/IDR rate synchronously.
+ * @returns {number}
+ */
+export const GetCachedUSDIDR = () => cachedRate;

@@ -11,6 +11,7 @@ import { StartPricePoller } from './service/aggregatorService.js';
 import { InitBinanceWebSocket, CloseBinanceWebSocket } from './service/binanceService.js';
 import { InitBybitWebSocket, CloseBybitWebSocket } from './service/bybitService.js';
 import { SyncHistoricalData, SyncHistoricalKlines } from './service/historicalService.js';
+import { StartSpreadScanner } from './service/scannerService.js';
 import { config } from "./config/globalConfig.js";
 
 const log = Logger.with('Qrypto');
@@ -39,6 +40,11 @@ log.info('Database connection successful');
 StartPricePoller();
 InitBinanceWebSocket();
 InitBybitWebSocket();
+
+// Start the spread matrix scanner (reads from memory — no HTTP cost)
+globalThis.setTimeout(() => {
+  StartSpreadScanner();
+}, 5000); // slight delay so initial price poll can complete first
 
 globalThis.setTimeout(() => {
   log.info('Starting delayed historical data sync in background...');
