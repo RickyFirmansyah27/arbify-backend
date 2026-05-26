@@ -56,9 +56,11 @@ let scannerCache = null;
  * @property {string} symbol
  * @property {string} buyExchange
  * @property {number} buyPriceUSD
+ * @property {number} buyPriceDisplay
  * @property {string} buyCurrency
  * @property {string} sellExchange
  * @property {number} sellPriceUSD
+ * @property {number} sellPriceDisplay
  * @property {string} sellCurrency
  * @property {number} grossSpreadPct
  * @property {number} buyFeePct
@@ -119,9 +121,12 @@ const calcPairProfit = (coin, buyExchange, buyPriceUSD, sellExchange, sellPriceU
     symbol: coin.toUpperCase() + '/USDT',
     buyExchange,
     buyPriceUSD,
+    // Pre-converted display price: IDR for local exchanges, USD for global
+    buyPriceDisplay: IDR_EXCHANGES.has(buyExchange) ? buyPriceUSD * usdIdrRate : buyPriceUSD,
     buyCurrency: IDR_EXCHANGES.has(buyExchange) ? 'IDR' : 'USDT',
     sellExchange,
     sellPriceUSD,
+    sellPriceDisplay: IDR_EXCHANGES.has(sellExchange) ? sellPriceUSD * usdIdrRate : sellPriceUSD,
     sellCurrency: IDR_EXCHANGES.has(sellExchange) ? 'IDR' : 'USDT',
     grossSpreadPct: parseFloat(grossSpreadPct.toFixed(4)),
     buyFeePct,
