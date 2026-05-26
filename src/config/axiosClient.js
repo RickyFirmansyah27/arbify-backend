@@ -31,6 +31,7 @@ const tokocryptoBaseURL = cleanEnvVar(process.env.TOKOCRYPTO_BASE_URL || 'https:
 const indodaxBaseURL = cleanEnvVar(process.env.INDODAX_BASE_URL || 'https://api.indodax.com/api');
 const exchangeRateBaseURL = cleanEnvVar(process.env.EXCHANGERATE_BASE_URL || 'https://open.er-api.com/v6');
 const rekuBaseURL = cleanEnvVar(process.env.REKU_BASE_URL || 'https://api.reku.id/v2');
+const pintuBaseURL = cleanEnvVar(process.env.PINTU_BASE_URL || 'https://api.pintu.co.id/v2');
 
 const coincapApiKey = cleanEnvVar(process.env.COINCAP_API_KEY);
 const coingeckoApiKey = cleanEnvVar(process.env.COINGECKO_API_KEY);
@@ -70,6 +71,11 @@ export const exchangeRateClient = createHttpClient(
 export const rekuClient = createHttpClient(
   rekuBaseURL,
   Number(process.env.REKU_TIMEOUT_MS) || 5000
+);
+
+export const pintuClient = createHttpClient(
+  pintuBaseURL,
+  Number(process.env.PINTU_TIMEOUT_MS) || 5000
 );
 
 export const coincapClient = createHttpClient(

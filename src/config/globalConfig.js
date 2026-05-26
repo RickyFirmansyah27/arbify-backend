@@ -16,4 +16,8 @@ export const config = {
   cache: {
     ttlMs: Number(process.env.CACHE_TTL_MS) || 30000,
   },
+  ws: {
+    binanceUrl: cleanEnvVar(process.env.BINANCE_WS_URL || 'wss://stream.binance.com:9443/stream'),
+    bybitUrl: cleanEnvVar(process.env.BYBIT_WS_URL || 'wss://stream.bybit.com/v5/public/linear'),
+  }
 };

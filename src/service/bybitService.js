@@ -1,9 +1,18 @@
 import WebSocket from 'ws';
 import { Logger } from '../helper/logger.js';
 import { broadcast } from '../utils/websocket.js';
+import { config } from '../config/globalConfig.js';
+import _ from 'lodash';
 
 const log = Logger.with('BybitWS');
-const BYBIT_WS_URL = 'wss://stream.bybit.com/v5/public/linear';
+
+const COINS = [
+  'btc', 'eth', 'sol', 'xrp', 'ada', 'doge', 'shib', 'avax', 'dot', 'link',
+  'trx', 'matic', 'ltc', 'near', 'bch', 'uni', 'apt', 'fil', 'atom', 'vet',
+  'ldo', 'arb', 'op', 'grt', 'algo', 'imx', 'stx', 'rndr', 'inj', 'theta',
+  'egld', 'flow', 'axs', 'sand', 'mana', 'chz', 'ape', 'aave', 'crv', 'mkr',
+  'snx', 'rune', 'wld', 'sui', 'tia', 'sei', 'jasmy', 'gala', 'ftm', 'eos'
+];
 
 let ws = null;
 let isReconnecting = false;
@@ -16,10 +25,10 @@ export const InitBybitWebSocket = () => {
     return;
   }
 
-  log.info('Connecting to Bybit WebSocket Ticker Streams...');
+  log.info('Connecting to Bybit WebSocket Ticker Streams (50 coins)...');
 
   try {
-    ws = new WebSocket(BYBIT_WS_URL);
+    ws = new WebSocket(config.ws.bybitUrl);
   } catch (error) {
     log.error(`Failed to construct Bybit WebSocket: ${error.message}`);
     ScheduleReconnect();
@@ -35,13 +44,18 @@ export const InitBybitWebSocket = () => {
       reconnectTimer = null;
     }
 
-    // Subscribe to tickers for BTC, ETH, and SOL
-    const subMessage = {
-      op: 'subscribe',
-      args: ['tickers.BTCUSDT', 'tickers.ETHUSDT', 'tickers.SOLUSDT']
-    };
-    ws.send(JSON.stringify(subMessage));
-    log.info('Sent subscription message to Bybit stream.');
+    // Subscribe to tickers for all 50 coins in chunks of 10 to avoid exceeding subscription limits
+    const chunks = _.chunk(COINS, 10);
+    _.forEach(chunks, (chunk, index) => {
+      const subArgs = _.map(chunk, (c) => `tickers.${c.toUpperCase()}USDT`);
+      const subMessage = {
+        op: 'subscribe',
+        req_id: `sub-50coins-${index}`,
+        args: subArgs
+      };
+      ws.send(JSON.stringify(subMessage));
+    });
+    log.info(`Sent subscription messages in ${chunks.length} chunks of 10 to Bybit stream.`);
   });
 
   ws.on('message', (message) => {
@@ -49,7 +63,10 @@ export const InitBybitWebSocket = () => {
       const payload = JSON.parse(message.toString());
 
       if (payload.op === 'subscribe') {
-        log.info(`Bybit subscription response: ${payload.success ? 'Success' : 'Failed'}`);
+        log.info(`Bybit subscription response (req_id: ${payload.req_id || 'N/A'}): ${payload.success ? 'Success' : 'Failed'}`);
+        if (!payload.success) {
+          log.warn(`Subscription failed payload details: ${JSON.stringify(payload)}`);
+        }
         return;
       }
 

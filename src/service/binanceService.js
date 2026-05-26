@@ -2,14 +2,23 @@ import WebSocket from 'ws';
 import { Logger } from '../helper/logger.js';
 import { InsertRealtimeTick } from './dbService.js';
 import { subscribe, unsubscribe, broadcast } from '../utils/websocket.js';
+import { config } from '../config/globalConfig.js';
+import _ from 'lodash';
 
 const log = Logger.with('BinanceWS');
-const BINANCE_WS_URL = 'wss://stream.binance.com:9443/stream?streams=btcusdt@ticker/ethusdt@ticker/solusdt@ticker';
+
+const COINS = [
+  'btc', 'eth', 'sol', 'xrp', 'ada', 'doge', 'shib', 'avax', 'dot', 'link',
+  'trx', 'matic', 'ltc', 'near', 'bch', 'uni', 'apt', 'fil', 'atom', 'vet',
+  'ldo', 'arb', 'op', 'grt', 'algo', 'imx', 'stx', 'rndr', 'inj', 'theta',
+  'egld', 'flow', 'axs', 'sand', 'mana', 'chz', 'ape', 'aave', 'crv', 'mkr',
+  'snx', 'rune', 'wld', 'sui', 'tia', 'sei', 'jasmy', 'gala', 'ftm', 'eos'
+];
 
 let ws = null;
 let isReconnecting = false;
 let reconnectTimer = null;
-let reconnectAttempts = 0; // tracks consecutive failures for exponential backoff
+let reconnectAttempts = 0;
 
 // ─── SSE Subscriptions ───────────────────────────────────────────────────────
 
@@ -41,10 +50,14 @@ export const InitBinanceWebSocket = () => {
     return;
   }
 
-  log.info('Connecting to Binance WebSocket Combined Streams...');
+  // Dynamically build the combined stream url for all 50 coins
+  const streams = _.map(COINS, (c) => `${c}usdt@ticker`).join('/');
+  const binanceWsUrl = `${config.ws.binanceUrl}?streams=${streams}`;
+
+  log.info(`Connecting to Binance WebSocket Combined Streams (50 coins)...`);
 
   try {
-    ws = new WebSocket(BINANCE_WS_URL);
+    ws = new WebSocket(binanceWsUrl);
   } catch (error) {
     log.error(`Failed to construct WebSocket: ${error.message}`);
     ScheduleReconnect();
@@ -54,7 +67,7 @@ export const InitBinanceWebSocket = () => {
   ws.on('open', () => {
     log.info('Connected to Binance WebSocket successfully.');
     isReconnecting = false;
-    reconnectAttempts = 0; // reset backoff counter on successful connection
+    reconnectAttempts = 0;
     if (reconnectTimer) {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
@@ -109,8 +122,6 @@ export const InitBinanceWebSocket = () => {
   });
 };
 
-// ─── Connection Lifecycle & Cleanup ───────────────────────────────────────────
-
 const ScheduleReconnect = () => {
   if (isReconnecting) {
     return;
@@ -118,7 +129,6 @@ const ScheduleReconnect = () => {
   isReconnecting = true;
   reconnectAttempts++;
 
-  // Exponential backoff: 5s → 10s → 20s → 40s → cap at 60s
   const delay = Math.min(5000 * Math.pow(2, reconnectAttempts - 1), 60000);
   const delaySec = delay / 1000;
   log.info(`Auto-reconnect triggered. Retrying in ${delaySec}s (attempt #${reconnectAttempts})...`);
