@@ -64,6 +64,7 @@ export const DROP_AND_CREATE_TABLES = `
     role                TEXT    NOT NULL DEFAULT 'FREE',
     telegram_chat_id    TEXT,
     api_key             TEXT    UNIQUE,
+    onboarding_completed INTEGER NOT NULL DEFAULT 0,
     created_at          TEXT    NOT NULL
   );
 
@@ -85,6 +86,7 @@ export const MIGRATE_ADD_LOCAL_PRICES = [
   `ALTER TABLE price_ticks ADD COLUMN reku_price REAL`,
   `ALTER TABLE price_ticks ADD COLUMN pintu_price REAL`,
   `ALTER TABLE rules ADD COLUMN user_id INTEGER DEFAULT 1`,
+  `ALTER TABLE users ADD COLUMN onboarding_completed INTEGER DEFAULT 0`,
 ];
 
 export const INSERT_TICK = `
@@ -156,6 +158,13 @@ export const GET_TICKS_FOR_BACKTEST = `
   ORDER BY timestamp ASC
 `;
 
+export const GET_TICKS_FOR_HEATMAP = `
+  SELECT timestamp, binance_price, bybit_price, gateio_price, tokocrypto_price, indodax_price, reku_price, pintu_price
+  FROM price_ticks
+  WHERE symbol = ? AND timestamp >= ?
+  ORDER BY timestamp ASC
+`;
+
 export const INSERT_RULE = `
   INSERT INTO rules (user_id, name, symbol, rule_type, threshold, time_window_hours, is_active, created_at)
   VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -215,4 +224,43 @@ export const UPDATE_USER_API_KEY = `
 export const INSERT_AFFILIATE_CLICK = `
   INSERT INTO affiliate_clicks (user_id, exchange, coin, clicked_at)
   VALUES (?, ?, ?, ?)
+`;
+
+export const UPDATE_USER_ONBOARDING_COMPLETED = `
+  UPDATE users SET onboarding_completed = ? WHERE id = ?
+`;
+
+export const INSERT_WATCHLIST = `
+  INSERT OR REPLACE INTO user_watchlist (user_id, coin, threshold_score, created_at)
+  VALUES (?, ?, ?, ?)
+`;
+
+export const GET_WATCHLIST_BY_USER = `
+  SELECT * FROM user_watchlist WHERE user_id = ? ORDER BY id DESC
+`;
+
+export const DELETE_WATCHLIST_ITEM = `
+  DELETE FROM user_watchlist WHERE user_id = ? AND coin = ?
+`;
+
+export const UPDATE_WATCHLIST_THRESHOLD = `
+  UPDATE user_watchlist SET threshold_score = ? WHERE user_id = ? AND coin = ?
+`;
+
+export const GET_LEADERBOARD_ROUTES = `
+  SELECT best_buy_provider, best_sell_provider, COUNT(*) as frequency, AVG(spread_percentage) as avg_spread
+  FROM price_ticks
+  WHERE timestamp >= ? AND spread_percentage > 0.1
+  GROUP BY best_buy_provider, best_sell_provider
+  ORDER BY frequency DESC
+  LIMIT 5
+`;
+
+export const GET_LEADERBOARD_COINS = `
+  SELECT symbol, COUNT(*) as frequency
+  FROM price_ticks
+  WHERE timestamp >= ? AND spread_percentage > 0.1
+  GROUP BY symbol
+  ORDER BY frequency DESC
+  LIMIT 3
 `;

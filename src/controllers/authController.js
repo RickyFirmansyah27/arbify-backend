@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { sign } from 'hono/jwt';
-import { CreateUser, GetUserByUsername, UpdateUserRole, UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick } from '../service/dbService.js';
+import { CreateUser, GetUserByUsername, UpdateUserRole, UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick, UpdateUserOnboardingCompleted } from '../service/dbService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || 'qrypto-jwt-super-secret-key-12345!';
@@ -80,6 +80,7 @@ export const AuthController = {
           role: user.role,
           telegram_chat_id: user.telegram_chat_id,
           api_key: user.api_key,
+          onboarding_completed: user.onboarding_completed ?? 0,
         },
       };
 
@@ -98,6 +99,7 @@ export const AuthController = {
         role: user.role,
         telegram_chat_id: user.telegram_chat_id,
         api_key: user.api_key,
+        onboarding_completed: user.onboarding_completed ?? 0,
       };
       return BaseResponse(c, 'Profil berhasil diambil.', 'success', result);
     } catch (err) {
@@ -177,6 +179,19 @@ export const AuthController = {
       return c.json({ success: true });
     } catch (err) {
       return c.json({ success: false }, 500);
+    }
+  },
+
+  completeOnboarding: async (c) => {
+    try {
+      const user = c.get('user');
+      if (!user || !user.id) {
+        return BaseResponse(c, 'Otorisasi diperlukan.', 'unauthorized');
+      }
+      await UpdateUserOnboardingCompleted(user.id, 1);
+      return BaseResponse(c, 'Onboarding ditandai selesai.', 'success', { onboarding_completed: 1 });
+    } catch (err) {
+      return BaseResponse(c, 'Gagal memperbarui status onboarding.', 'internalServerError');
     }
   },
 };

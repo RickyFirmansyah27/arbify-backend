@@ -50,6 +50,102 @@ const AFFILIATE_LINKS = {
 /** @type {{ matrix: ArbitrageOpportunity[], scanTimestamp: number, topOpportunities: ArbitrageOpportunity[] } | null} */
 let scannerCache = null;
 
+/** Rolling buffer for last 3 spreads per pair key */
+const opportunityHistory = new Map();
+
+/** First detection timestamp per pair key */
+const detectionTimestamps = new Map();
+
+/**
+ * Calculate standard deviation of an array.
+ * @param {number[]} array
+ * @returns {number}
+ */
+const getStandardDeviation = (array) => {
+  const n = array.length;
+  if (n <= 1) return 0;
+  const mean = array.reduce((a, b) => a + b, 0) / n;
+  return Math.sqrt(array.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / n);
+};
+
+/**
+ * Determine liquidity tier weight and label for a coin.
+ * @param {string} coin
+ * @returns {{ score: number, level: string }}
+ */
+const getLiquidityInfo = (coin) => {
+  const c = coin.toLowerCase();
+  if (['btc', 'eth', 'sol'].includes(c)) {
+    return { score: 20, level: 'HIGH' };
+  }
+  if (['ada', 'dot', 'xrp', 'doge', 'avax', 'link', 'ltc', 'trx', 'shib', 'matic', 'pol'].includes(c)) {
+    return { score: 15, level: 'MEDIUM' };
+  }
+  return { score: 8, level: 'LOW' };
+};
+
+/**
+ * Calculate the Smart Opportunity Score (0-100) for a pair.
+ * @param {any} op
+ * @param {number} now
+ * @returns {any}
+ */
+const calcSmartScore = (op, now) => {
+  const key = `${op.coin.toLowerCase()}-${op.buyExchange}-${op.sellExchange}`;
+
+  // 1. netProfitPct component (0-30)
+  const netProfitComponent = Math.min(30, Math.max(0, (op.netProfitPct / 2.0) * 30));
+
+  // 2. spreadStability component (0-25)
+  let history = opportunityHistory.get(key);
+  if (!history) {
+    history = [];
+    opportunityHistory.set(key, history);
+  }
+  history.push(op.netProfitPct);
+  if (history.length > 3) {
+    history.shift();
+  }
+  const stdDev = getStandardDeviation(history);
+  const stabilityComponent = Math.max(0, 25 - (stdDev * 50));
+
+  // 3. liquidityConfidence component (0-20)
+  const liqInfo = getLiquidityInfo(op.coin);
+  const liquidityComponent = liqInfo.score;
+
+  // 4. routeType component (0-15)
+  const routeComponent = op.isLocalRoute ? 15 : 10;
+
+  // 5. timeSinceDetect component (0-10)
+  if (!detectionTimestamps.has(key)) {
+    detectionTimestamps.set(key, now);
+  }
+  const ageSeconds = (now - detectionTimestamps.get(key)) / 1000;
+  const timeComponent = Math.max(1, 10 - Math.floor(ageSeconds / 10));
+
+  const totalScore = Math.round(netProfitComponent + stabilityComponent + liquidityComponent + routeComponent + timeComponent);
+  const score = Math.min(100, Math.max(0, totalScore));
+
+  let scoreCategory = 'WEAK';
+  if (score >= 80) scoreCategory = 'EXCELLENT';
+  else if (score >= 60) scoreCategory = 'GOOD';
+  else if (score >= 40) scoreCategory = 'FAIR';
+
+  return {
+    score,
+    scoreCategory,
+    liquidityLevel: liqInfo.level,
+    ageSeconds: Math.round(ageSeconds),
+    scoreBreakdown: {
+      netProfit: Math.round(netProfitComponent),
+      stability: Math.round(stabilityComponent),
+      liquidity: Math.round(liquidityComponent),
+      route: Math.round(routeComponent),
+      time: Math.round(timeComponent)
+    }
+  };
+};
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 /**
@@ -164,6 +260,8 @@ export const RunSpreadScan = async () => {
 
   const EXCHANGES = ['binance', 'bybit', 'gateio', 'tokocrypto', 'indodax', 'reku', 'pintu'];
   const matrix = [];
+  const activeKeys = new Set();
+  const scanTimestamp = Date.now();
 
   _.forEach(marketData, (coinData, symbolKey) => {
     const coin = symbolKey.replace('usdt', '');
@@ -188,14 +286,32 @@ export const RunSpreadScan = async () => {
 
         // Only include pairs where gross spread is at least minimally detectable
         if (Math.abs(opportunity.grossSpreadPct) > 0.001) {
+          const key = `${coin.toLowerCase()}-${buyEx}-${sellEx}`;
+          activeKeys.add(key);
+
+          const scoreData = calcSmartScore(opportunity, scanTimestamp);
+          Object.assign(opportunity, scoreData);
+
           matrix.push(opportunity);
         }
       });
     });
   });
 
-  // Sort by net profit descending
-  const sorted = _.orderBy(matrix, 'netProfitPct', 'desc');
+  // Cleanup inactive keys to prevent memory leaks
+  for (const key of opportunityHistory.keys()) {
+    if (!activeKeys.has(key)) {
+      opportunityHistory.delete(key);
+    }
+  }
+  for (const key of detectionTimestamps.keys()) {
+    if (!activeKeys.has(key)) {
+      detectionTimestamps.delete(key);
+    }
+  }
+
+  // Sort by score descending, with netProfitPct as a tie-breaker
+  const sorted = _.orderBy(matrix, ['score', 'netProfitPct'], ['desc', 'desc']);
 
   // Top profitable opportunities
   const topOpportunities = _.filter(sorted, 'isProfitable').slice(0, 20);
@@ -203,7 +319,7 @@ export const RunSpreadScan = async () => {
   const result = {
     matrix: sorted,
     topOpportunities,
-    scanTimestamp: Date.now(),
+    scanTimestamp,
   };
 
   scannerCache = result;

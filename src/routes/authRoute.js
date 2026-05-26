@@ -11,3 +11,4 @@ authRoute.post('/upgrade', requireAuth, AuthController.upgrade);
 authRoute.post('/telegram', requireAuth, AuthController.updateTelegramChatId);
 authRoute.post('/apikey', requireAuth, AuthController.generateApiKey);
 authRoute.post('/click', optionalAuth, AuthController.logClick);
+authRoute.post('/onboarding-complete', requireAuth, AuthController.completeOnboarding);

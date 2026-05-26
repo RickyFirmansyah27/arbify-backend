@@ -65,10 +65,21 @@ export const ArbitrageController = {
         matrix = _.filter(matrix, (op) => op.netProfitPct >= minSpread);
       }
 
+      // Sanitize scoreBreakdown for FREE and STARTER tiers to enforce security gating
+      const isProOrAbove = user.role === 'PRO' || user.role === 'ELITE' || user.username === 'owner';
+      let slicedMatrix = matrix.slice(0, limit);
+      if (!isProOrAbove) {
+        slicedMatrix = slicedMatrix.map(op => {
+          const newOp = { ...op };
+          delete newOp.scoreBreakdown;
+          return newOp;
+        });
+      }
+
       const result = {
         total: matrix.length,
         scanTimestamp: scan.scanTimestamp,
-        matrix: matrix.slice(0, limit),
+        matrix: slicedMatrix,
       };
 
       return BaseResponse(c, 'Arbitrage matrix retrieved successfully', 'success', result);
@@ -126,10 +137,21 @@ export const ArbitrageController = {
         maxLimit = Math.min(limit, 20);
       }
 
+      // Sanitize scoreBreakdown for FREE and STARTER tiers to enforce security gating
+      const isProOrAbove = user.role === 'PRO' || user.role === 'ELITE' || user.username === 'owner';
+      let slicedOps = opportunities.slice(0, maxLimit);
+      if (!isProOrAbove) {
+        slicedOps = slicedOps.map(op => {
+          const newOp = { ...op };
+          delete newOp.scoreBreakdown;
+          return newOp;
+        });
+      }
+
       const result = {
         count: Math.min(opportunities.length, maxLimit),
         scanTimestamp: scan.scanTimestamp,
-        opportunities: opportunities.slice(0, maxLimit),
+        opportunities: slicedOps,
       };
 
       return BaseResponse(c, 'Top arbitrage opportunities retrieved', 'success', result);

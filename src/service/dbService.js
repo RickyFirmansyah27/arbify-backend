@@ -67,6 +67,23 @@ export const RunMigration = async () => {
   } catch (err) {
     log.warn(`Migration user_id clean up skipped: ${err.message}`);
   }
+
+  // Create user_watchlist table if not exists
+  try {
+    await client.execute(`
+      CREATE TABLE IF NOT EXISTS user_watchlist (
+        id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id             INTEGER NOT NULL,
+        coin                TEXT    NOT NULL,
+        threshold_score     INTEGER,
+        created_at          TEXT    NOT NULL,
+        UNIQUE(user_id, coin)
+      )
+    `);
+    log.info('Migration: user_watchlist table verified/created.');
+  } catch (err) {
+    log.warn(`Migration user_watchlist failed: ${err.message}`);
+  }
 };
 
 
@@ -308,6 +325,37 @@ export const GetTicksForBacktest = async (symbol, fromIso, toIso) => {
   return res.rows;
 };
 
+export const GetTicksForHeatmap = async (symbol, lookbackDays) => {
+  let sym = symbol.toLowerCase();
+  if (!sym.endsWith('usdt')) {
+    sym += 'usdt';
+  }
+  const cutoff = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000).toISOString();
+  const res = await client.execute({
+    sql: QUERIES.GET_TICKS_FOR_HEATMAP,
+    args: [sym, cutoff]
+  });
+  return res.rows;
+};
+
+export const QueryLeaderboardRoutes = async (lookbackHours = 24) => {
+  const cutoff = new Date(Date.now() - lookbackHours * 60 * 60 * 1000).toISOString();
+  const res = await client.execute({
+    sql: QUERIES.GET_LEADERBOARD_ROUTES,
+    args: [cutoff]
+  });
+  return res.rows;
+};
+
+export const QueryLeaderboardCoins = async (lookbackHours = 24) => {
+  const cutoff = new Date(Date.now() - lookbackHours * 60 * 60 * 1000).toISOString();
+  const res = await client.execute({
+    sql: QUERIES.GET_LEADERBOARD_COINS,
+    args: [cutoff]
+  });
+  return res.rows;
+};
+
 export const CountHistoricalKlines = async (symbol) => {
   let sym = symbol.toLowerCase();
   if (!sym.endsWith('usdt')) {
@@ -435,11 +483,48 @@ export const UpdateUserApiKey = async (id, apiKey) => {
   });
 };
 
+export const UpdateUserOnboardingCompleted = async (id, completed) => {
+  return await client.execute({
+    sql: QUERIES.UPDATE_USER_ONBOARDING_COMPLETED,
+    args: [completed ? 1 : 0, id]
+  });
+};
+
 export const LogAffiliateClick = async (userId, exchange, coin) => {
   const clicked_at = new Date().toISOString();
   return await client.execute({
     sql: QUERIES.INSERT_AFFILIATE_CLICK,
     args: [userId || null, exchange, coin, clicked_at]
+  });
+};
+
+export const AddWatchlistItem = async (userId, coin, thresholdScore = null) => {
+  const created_at = new Date().toISOString();
+  return await client.execute({
+    sql: QUERIES.INSERT_WATCHLIST,
+    args: [userId, coin.toLowerCase(), thresholdScore, created_at]
+  });
+};
+
+export const GetWatchlistByUser = async (userId) => {
+  const res = await client.execute({
+    sql: QUERIES.GET_WATCHLIST_BY_USER,
+    args: [userId]
+  });
+  return res.rows;
+};
+
+export const DeleteWatchlistItem = async (userId, coin) => {
+  return await client.execute({
+    sql: QUERIES.DELETE_WATCHLIST_ITEM,
+    args: [userId, coin.toLowerCase()]
+  });
+};
+
+export const UpdateWatchlistThreshold = async (userId, coin, threshold) => {
+  return await client.execute({
+    sql: QUERIES.UPDATE_WATCHLIST_THRESHOLD,
+    args: [threshold, userId, coin.toLowerCase()]
   });
 };
 
