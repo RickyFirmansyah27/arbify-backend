@@ -1,6 +1,10 @@
 import { createClient } from '@libsql/client';
 import * as QUERIES from '../queries/dbQueries.js';
 import { config } from '../config/globalConfig.js';
+import { binanceClient, withRetry } from '../config/axiosClient.js';
+import { Logger } from '../helper/logger.js';
+
+const log = Logger.with('DbService');
 
 const client = createClient({
   url: config.db.url,
@@ -56,8 +60,73 @@ export const InsertRealtimeTick = async (symbol, price, timestamp) => {
   return { rowsAffected: 1 };
 };
 
+const prepopulatedSymbols = new Set();
+
+export const ensurePrepopulatedTicks = async (symbol) => {
+  const sym = symbol.toLowerCase();
+  const existingTicks = realtimeTicksStore.get(sym) || [];
+
+  if (existingTicks.length >= 10 || prepopulatedSymbols.has(sym)) {
+    return;
+  }
+
+  prepopulatedSymbols.add(sym);
+
+  try {
+    const fetchSymbol = sym.toUpperCase();
+    const limit = 600;
+
+    const response = await withRetry(
+      () => {
+        return binanceClient.get('/klines', {
+          params: { symbol: fetchSymbol, interval: '1s', limit }
+        });
+      },
+      {
+        maxRetries: 3,
+        baseDelayMs: 1000,
+        onRetry: (error) => {
+          log.debug(`Binance klines pre-population retrying for ${fetchSymbol} | ${error.message}`);
+        }
+      }
+    );
+
+    const klines = response.data;
+    if (Array.isArray(klines)) {
+      const mapped = klines.map(k => ({
+        timestamp: Number(k[0]),
+        symbol: sym,
+        price: parseFloat(k[4]), // Close price
+        received_at: new Date(k[0]).toISOString()
+      }));
+
+      const currentTicks = realtimeTicksStore.get(sym) || [];
+      const combined = [...mapped];
+
+      const maxKlineTime = mapped.length > 0 ? mapped[mapped.length - 1].timestamp : 0;
+      for (const t of currentTicks) {
+        if (t.timestamp > maxKlineTime) {
+          combined.push(t);
+        }
+      }
+
+      const cutoff = Date.now() - 7200 * 1000;
+      const pruned = combined.filter(t => t.timestamp >= cutoff);
+
+      realtimeTicksStore.set(sym, pruned);
+      log.info(`Pre-populated ${pruned.length} ticks for ${fetchSymbol} from Binance REST API.`);
+    } else {
+      log.warn(`Invalid response format from Binance klines for ${fetchSymbol}`);
+    }
+  } catch (err) {
+    prepopulatedSymbols.delete(sym);
+    log.error(`Failed to pre-populate ticks for ${sym} from Binance API: ${err.message}`);
+  }
+};
+
 export const QueryHistoryTicks = async (symbol, durationSeconds = 86400) => {
   const sym = symbol.toLowerCase();
+  await ensurePrepopulatedTicks(sym);
   const latestTick = await QueryLatestRealtimeTick(sym);
   const referenceTime = latestTick ? Number(latestTick.timestamp) : Date.now();
   const cutoff = referenceTime - durationSeconds * 1000;
@@ -77,6 +146,7 @@ export const QueryLatestRealtimeTick = async (symbol) => {
 
 export const QueryDatabaseStats = async (symbol, windowSeconds = 172800) => {
   const sym = symbol.toLowerCase();
+  await ensurePrepopulatedTicks(sym);
   const latestTick = await QueryLatestRealtimeTick(sym);
   const referenceTime = latestTick ? Number(latestTick.timestamp) : Date.now();
   const cutoff = referenceTime - windowSeconds * 1000;
