@@ -43,6 +43,12 @@ export const DROP_AND_CREATE_TABLES = `
   CREATE INDEX IF NOT EXISTS idx_historical_klines_symbol_time
     ON historical_klines(symbol, open_time);
 
+  CREATE INDEX IF NOT EXISTS idx_price_ticks_timestamp
+    ON price_ticks(timestamp);
+
+  CREATE INDEX IF NOT EXISTS idx_historical_klines_open_time
+    ON historical_klines(open_time);
+
   CREATE TABLE IF NOT EXISTS rules (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     name                TEXT    NOT NULL,

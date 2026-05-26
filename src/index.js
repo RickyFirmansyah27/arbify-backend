@@ -53,13 +53,19 @@ globalThis.setInterval(() => {
 }, 900000);
 
 globalThis.setInterval(() => {
-  DeleteOlderRealtimeTicks();
+  DeleteOlderRealtimeTicks().catch((err) => {
+    log.error(`Periodic realtime ticks cleanup failed: ${err.message}`);
+  });
 }, config.db.realtimeCleanupIntervalMs);
 globalThis.setInterval(() => {
-  DeleteOlderTicks();
+  DeleteOlderTicks().catch((err) => {
+    log.error(`Periodic ledger ticks cleanup failed: ${err.message}`);
+  });
 }, config.db.ledgerCleanupIntervalMs);
 globalThis.setInterval(() => {
-  DeleteOlderHistoricalKlines();
+  DeleteOlderHistoricalKlines().catch((err) => {
+    log.error(`Periodic historical klines cleanup failed: ${err.message}`);
+  });
 }, config.db.historicalCleanupIntervalMs);
 
 serve({

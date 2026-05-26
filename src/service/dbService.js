@@ -6,6 +6,9 @@ const client = createClient({
   authToken: process.env.TURSO_AUTH_TOKEN,
 });
 
+// In-memory store for realtime ticks to avoid Turso cloud database write/read overload
+const realtimeTicksStore = new Map(); // symbol -> Array of { timestamp, symbol, price, received_at }
+
 export const InsertTick = async (tick) => {
   const received_at = new Date().toISOString();
   return await client.execute({
@@ -28,16 +31,28 @@ export const InsertTick = async (tick) => {
 };
 
 export const InsertRealtimeTick = async (symbol, price, timestamp) => {
+  const sym = symbol.toLowerCase();
   const received_at = new Date().toISOString();
-  return await client.execute({
-    sql: QUERIES.INSERT_REALTIME_TICK,
-    args: [
-      Number(timestamp),
-      symbol.toLowerCase(),
-      Number(price),
-      received_at,
-    ],
-  });
+  const tick = {
+    timestamp: Number(timestamp),
+    symbol: sym,
+    price: Number(price),
+    received_at,
+  };
+
+  if (!realtimeTicksStore.has(sym)) {
+    realtimeTicksStore.set(sym, []);
+  }
+  const ticks = realtimeTicksStore.get(sym);
+  ticks.push(tick);
+
+  // Keep only the last 2 hours (7200 seconds) of ticks to limit RAM usage
+  const cutoff = Date.now() - 7200 * 1000;
+  while (ticks.length > 0 && ticks[0].timestamp < cutoff) {
+    ticks.shift();
+  }
+
+  return { rowsAffected: 1 };
 };
 
 export const QueryHistoryTicks = async (symbol, durationSeconds = 86400) => {
@@ -45,20 +60,18 @@ export const QueryHistoryTicks = async (symbol, durationSeconds = 86400) => {
   const latestTick = await QueryLatestRealtimeTick(sym);
   const referenceTime = latestTick ? Number(latestTick.timestamp) : Date.now();
   const cutoff = referenceTime - durationSeconds * 1000;
-  const res = await client.execute({
-    sql: QUERIES.GET_REALTIME_HISTORY,
-    args: [sym, cutoff],
-  });
-  return res.rows;
+
+  const ticks = realtimeTicksStore.get(sym) || [];
+  return ticks.filter(t => t.timestamp >= cutoff);
 };
 
 export const QueryLatestRealtimeTick = async (symbol) => {
   const sym = symbol.toLowerCase();
-  const res = await client.execute({
-    sql: QUERIES.GET_LATEST_REALTIME_TICK,
-    args: [sym],
-  });
-  return res.rows[0] || null;
+  const ticks = realtimeTicksStore.get(sym);
+  if (!ticks || ticks.length === 0) {
+    return null;
+  }
+  return ticks[ticks.length - 1];
 };
 
 export const QueryDatabaseStats = async (symbol, windowSeconds = 172800) => {
@@ -66,25 +79,32 @@ export const QueryDatabaseStats = async (symbol, windowSeconds = 172800) => {
   const latestTick = await QueryLatestRealtimeTick(sym);
   const referenceTime = latestTick ? Number(latestTick.timestamp) : Date.now();
   const cutoff = referenceTime - windowSeconds * 1000;
-  const res = await client.execute({
-    sql: QUERIES.GET_PRICE_STATS,
-    args: [sym, cutoff],
-  });
-  const row = res.rows[0];
 
-  if (!row) {
+  const ticks = realtimeTicksStore.get(sym) || [];
+  const filtered = ticks.filter(t => t.timestamp >= cutoff);
+
+  if (filtered.length === 0) {
     return { symbol: symbol.toUpperCase(), min: 0, max: 0, average: 0, count: 0 };
   }
-  if (row.totalTicks === 0) {
-    return { symbol: symbol.toUpperCase(), min: 0, max: 0, average: 0, count: 0 };
+
+  let min = filtered[0].price;
+  let max = filtered[0].price;
+  let sum = 0;
+
+  for (const t of filtered) {
+    if (t.price < min) min = t.price;
+    if (t.price > max) max = t.price;
+    sum += t.price;
   }
+
+  const average = sum / filtered.length;
 
   return {
     symbol: symbol.toUpperCase(),
-    min: row.minPrice ?? 0,
-    max: row.maxPrice ?? 0,
-    average: row.avgPrice ? Number(Number(row.avgPrice).toFixed(2)) : 0,
-    count: row.totalTicks,
+    min,
+    max,
+    average: Number(average.toFixed(2)),
+    count: filtered.length,
   };
 };
 
@@ -133,10 +153,12 @@ export const DeleteOlderTicks = async (durationSeconds = 172800) => {
 
 export const DeleteOlderRealtimeTicks = async (durationSeconds = 7200) => {
   const cutoff = Date.now() - durationSeconds * 1000;
-  return await client.execute({
-    sql: QUERIES.DELETE_OLD_REALTIME_TICKS,
-    args: [cutoff],
-  });
+  for (const [sym, ticks] of realtimeTicksStore.entries()) {
+    while (ticks.length > 0 && ticks[0].timestamp < cutoff) {
+      ticks.shift();
+    }
+  }
+  return { rowsAffected: 0 };
 };
 
 export const DeleteOlderHistoricalKlines = async (durationSeconds = 5184000) => {

@@ -183,7 +183,7 @@ export const SyncHistoricalData = async () => {
       };
 
       try {
-        InsertTick(tick);
+        await InsertTick(tick);
         totalSaved++;
       } catch (err) {
         log.warn(`Failed to insert historical tick for ${coin} at ${timestamp}: ${err.message}`);
