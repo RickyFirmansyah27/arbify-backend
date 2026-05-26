@@ -1,9 +1,10 @@
 import { createClient } from '@libsql/client';
 import * as QUERIES from '../queries/dbQueries.js';
+import { config } from '../config/globalConfig.js';
 
 const client = createClient({
-  url: process.env.TURSO_DATABASE_URL || 'file:local.db',
-  authToken: process.env.TURSO_AUTH_TOKEN,
+  url: config.db.url,
+  authToken: config.db.authToken,
 });
 
 // In-memory store for realtime ticks to avoid Turso cloud database write/read overload

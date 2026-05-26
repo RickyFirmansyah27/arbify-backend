@@ -23,8 +23,6 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV PORT=3000
-# SQLite database lives on a persistent Fly.io volume mounted at /data
-ENV DB_PATH=/data/crypto.db
 
 # Create the volume mount point and hand ownership to the non-root user
 RUN mkdir -p /data && chown -R node:node /data /app
