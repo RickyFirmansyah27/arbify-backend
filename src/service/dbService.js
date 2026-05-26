@@ -57,6 +57,16 @@ export const RunMigration = async () => {
       }
     }
   }
+
+  // Clean up any rules with NULL user_id by updating them to 1
+  try {
+    const res = await client.execute('UPDATE rules SET user_id = 1 WHERE user_id IS NULL');
+    if (res.rowsAffected > 0) {
+      log.info(`Migration: Cleaned up ${res.rowsAffected} rules with NULL user_id to 1.`);
+    }
+  } catch (err) {
+    log.warn(`Migration user_id clean up skipped: ${err.message}`);
+  }
 };
 
 
@@ -286,6 +296,18 @@ export const GetHistoricalKlines = async (symbol, fromTimeMs, toTimeMs) => {
   return res.rows;
 };
 
+export const GetTicksForBacktest = async (symbol, fromIso, toIso) => {
+  let sym = symbol.toLowerCase();
+  if (!sym.endsWith('usdt')) {
+    sym += 'usdt';
+  }
+  const res = await client.execute({
+    sql: QUERIES.GET_TICKS_FOR_BACKTEST,
+    args: [sym, fromIso, toIso]
+  });
+  return res.rows;
+};
+
 export const CountHistoricalKlines = async (symbol) => {
   let sym = symbol.toLowerCase();
   if (!sym.endsWith('usdt')) {
@@ -298,11 +320,12 @@ export const CountHistoricalKlines = async (symbol) => {
   return res.rows[0]?.count ?? 0;
 };
 
-export const CreateRule = async (rule) => {
+export const CreateRule = async (userId, rule) => {
   const created_at = new Date().toISOString();
   return await client.execute({
     sql: QUERIES.INSERT_RULE,
     args: [
+      userId,
       rule.name,
       rule.symbol.toLowerCase(),
       rule.rule_type,
@@ -317,6 +340,14 @@ export const CreateRule = async (rule) => {
 export const GetRules = async () => {
   const res = await client.execute({
     sql: QUERIES.GET_ALL_RULES
+  });
+  return res.rows;
+};
+
+export const GetRulesByUser = async (userId) => {
+  const res = await client.execute({
+    sql: QUERIES.GET_RULES_BY_USER,
+    args: [userId]
   });
   return res.rows;
 };
@@ -348,6 +379,67 @@ export const DeleteRule = async (id) => {
   return await client.execute({
     sql: QUERIES.DELETE_RULE,
     args: [id]
+  });
+};
+
+export const CreateUser = async (username, passwordHash, role = 'FREE') => {
+  const created_at = new Date().toISOString();
+  return await client.execute({
+    sql: QUERIES.INSERT_USER,
+    args: [username, passwordHash, role, null, null, created_at]
+  });
+};
+
+export const GetUserByUsername = async (username) => {
+  const res = await client.execute({
+    sql: QUERIES.GET_USER_BY_USERNAME,
+    args: [username]
+  });
+  return res.rows[0] || null;
+};
+
+export const GetUserById = async (id) => {
+  const res = await client.execute({
+    sql: QUERIES.GET_USER_BY_ID,
+    args: [id]
+  });
+  return res.rows[0] || null;
+};
+
+export const GetUserByApiKey = async (apiKey) => {
+  const res = await client.execute({
+    sql: QUERIES.GET_USER_BY_API_KEY,
+    args: [apiKey]
+  });
+  return res.rows[0] || null;
+};
+
+export const UpdateUserRole = async (id, role) => {
+  return await client.execute({
+    sql: QUERIES.UPDATE_USER_ROLE,
+    args: [role, id]
+  });
+};
+
+export const UpdateUserTelegramChatId = async (id, telegramChatId) => {
+  return await client.execute({
+    sql: QUERIES.UPDATE_USER_TELEGRAM_CHAT_ID,
+    args: [telegramChatId, id]
+  });
+};
+
+export const UpdateUserApiKey = async (id, apiKey) => {
+  return await client.execute({
+    sql: QUERIES.UPDATE_USER_API_KEY,
+    args: [apiKey, id]
+  });
+};
+
+export const LogAffiliateClick = async (userId, exchange, coin) => {
+  const clicked_at = new Date().toISOString();
+  return await client.execute({
+    sql: QUERIES.INSERT_AFFILIATE_CLICK,
+    args: [userId || null, exchange, coin, clicked_at]
   });
 };
 

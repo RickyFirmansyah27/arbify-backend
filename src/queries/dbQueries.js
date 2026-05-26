@@ -47,6 +47,7 @@ export const DROP_AND_CREATE_TABLES = `
 
   CREATE TABLE IF NOT EXISTS rules (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id             INTEGER NOT NULL DEFAULT 1,
     name                TEXT    NOT NULL,
     symbol              TEXT    NOT NULL,
     rule_type           TEXT    NOT NULL,
@@ -55,9 +56,27 @@ export const DROP_AND_CREATE_TABLES = `
     is_active           INTEGER NOT NULL DEFAULT 1,
     created_at          TEXT    NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS users (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    username            TEXT    UNIQUE NOT NULL,
+    password_hash       TEXT    NOT NULL,
+    role                TEXT    NOT NULL DEFAULT 'FREE',
+    telegram_chat_id    TEXT,
+    api_key             TEXT    UNIQUE,
+    created_at          TEXT    NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS affiliate_clicks (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id             INTEGER,
+    exchange            TEXT    NOT NULL,
+    coin                TEXT    NOT NULL,
+    clicked_at          TEXT    NOT NULL
+  );
 `;
 
-// Safe migration: add local exchange columns to existing databases.
+// Safe migration: add local exchange columns and user columns to existing databases.
 // SQLite does not support IF NOT EXISTS on ALTER TABLE, so we run each
 // separately and ignore the "duplicate column" error in the migration runner.
 export const MIGRATE_ADD_LOCAL_PRICES = [
@@ -65,6 +84,7 @@ export const MIGRATE_ADD_LOCAL_PRICES = [
   `ALTER TABLE price_ticks ADD COLUMN indodax_price REAL`,
   `ALTER TABLE price_ticks ADD COLUMN reku_price REAL`,
   `ALTER TABLE price_ticks ADD COLUMN pintu_price REAL`,
+  `ALTER TABLE rules ADD COLUMN user_id INTEGER DEFAULT 1`,
 ];
 
 export const INSERT_TICK = `
@@ -130,13 +150,23 @@ export const COUNT_HISTORICAL_KLINES = `
   SELECT COUNT(*) AS count FROM historical_klines WHERE symbol = ?
 `;
 
+export const GET_TICKS_FOR_BACKTEST = `
+  SELECT * FROM price_ticks
+  WHERE symbol = ? AND timestamp >= ? AND timestamp <= ?
+  ORDER BY timestamp ASC
+`;
+
 export const INSERT_RULE = `
-  INSERT INTO rules (name, symbol, rule_type, threshold, time_window_hours, is_active, created_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO rules (user_id, name, symbol, rule_type, threshold, time_window_hours, is_active, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
 export const GET_ALL_RULES = `
   SELECT * FROM rules ORDER BY id DESC
+`;
+
+export const GET_RULES_BY_USER = `
+  SELECT * FROM rules WHERE user_id = ? ORDER BY id DESC
 `;
 
 export const GET_RULE_BY_ID = `
@@ -151,4 +181,38 @@ export const UPDATE_RULE = `
 
 export const DELETE_RULE = `
   DELETE FROM rules WHERE id = ?
+`;
+
+export const INSERT_USER = `
+  INSERT INTO users (username, password_hash, role, telegram_chat_id, api_key, created_at)
+  VALUES (?, ?, ?, ?, ?, ?)
+`;
+
+export const GET_USER_BY_USERNAME = `
+  SELECT * FROM users WHERE username = ?
+`;
+
+export const GET_USER_BY_ID = `
+  SELECT * FROM users WHERE id = ?
+`;
+
+export const GET_USER_BY_API_KEY = `
+  SELECT * FROM users WHERE api_key = ?
+`;
+
+export const UPDATE_USER_ROLE = `
+  UPDATE users SET role = ? WHERE id = ?
+`;
+
+export const UPDATE_USER_TELEGRAM_CHAT_ID = `
+  UPDATE users SET telegram_chat_id = ? WHERE id = ?
+`;
+
+export const UPDATE_USER_API_KEY = `
+  UPDATE users SET api_key = ? WHERE id = ?
+`;
+
+export const INSERT_AFFILIATE_CLICK = `
+  INSERT INTO affiliate_clicks (user_id, exchange, coin, clicked_at)
+  VALUES (?, ?, ?, ?)
 `;

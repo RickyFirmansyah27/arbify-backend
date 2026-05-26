@@ -1,5 +1,7 @@
 import { Logger } from '../helper/logger.js';
 import { GetCachedMarketData, GetCachedUSDIDR } from './aggregatorService.js';
+import { GetRules } from './dbService.js';
+import { TriggerAlert } from './telegramService.js';
 import _ from 'lodash';
 
 const log = Logger.with('Scanner');
@@ -224,6 +226,56 @@ export const GetOpportunitiesForCoin = (coin) => {
   return _.filter(scannerCache.topOpportunities, (op) => op.coin === coin);
 };
 
+// In-memory store for alert cooldowns (ruleId -> timestamp)
+const alertCooldowns = new Map();
+const ALERT_COOLDOWN_MS = 10 * 60 * 1000; // 10 minutes cooldown
+
+export const EvaluateLiveRules = async (scan) => {
+  try {
+    const rules = await GetRules();
+    const activeRules = rules.filter(r => r.is_active === 1);
+    if (activeRules.length === 0) return;
+
+    const now = Date.now();
+
+    for (const rule of activeRules) {
+      // Cooldown check
+      const lastAlert = alertCooldowns.get(rule.id) || 0;
+      if (now - lastAlert < ALERT_COOLDOWN_MS) continue;
+
+      if (rule.rule_type === 'SPREAD_ABOVE') {
+        // Find match in scanned matrix
+        const match = scan.matrix.find(
+          (op) => op.coin === rule.symbol.toLowerCase() && op.grossSpreadPct >= rule.threshold
+        );
+
+        if (match) {
+          const formatAlertPrice = (exchange, priceDisplay, currency) => {
+            if (currency === 'IDR') {
+              return `Rp ${Math.round(priceDisplay).toLocaleString('id-ID')}`;
+            }
+            return `$${priceDisplay.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          };
+
+          const msg = `Spread arbitrase terdeteksi pada <b>${rule.symbol.toUpperCase()}</b>!\n` +
+                      `Beli di: <b>${match.buyExchange.toUpperCase()}</b> (${formatAlertPrice(match.buyExchange, match.buyPriceDisplay, match.buyCurrency)})\n` +
+                      `Jual di: <b>${match.sellExchange.toUpperCase()}</b> (${formatAlertPrice(match.sellExchange, match.sellPriceDisplay, match.sellCurrency)})\n` +
+                      `Spread Kotor: <b>${match.grossSpreadPct}%</b>\n` +
+                      `Estimasi Net Profit: <b>${match.netProfitPct.toFixed(3)}%</b> (Rp ${match.netProfitRp.toLocaleString('id-ID')})\n\n` +
+                      `Threshold alert Anda: ${rule.threshold}%`;
+
+          const success = await TriggerAlert(rule.user_id, msg);
+          if (success) {
+            alertCooldowns.set(rule.id, now);
+          }
+        }
+      }
+    }
+  } catch (err) {
+    log.error(`EvaluateLiveRules error: ${err.message}`);
+  }
+};
+
 /**
  * Start the periodic spread scanner.
  * Runs every 5 seconds, reads from in-memory cache — zero HTTP load.
@@ -234,6 +286,12 @@ export const StartSpreadScanner = () => {
   const runScan = async () => {
     try {
       const result = await RunSpreadScan();
+      
+      // Evaluate active user alerts on each scan
+      EvaluateLiveRules(result).catch((err) => {
+        log.error(`Live rules evaluation failed: ${err.message}`);
+      });
+
       if (result.topOpportunities.length > 0) {
         const best = result.topOpportunities[0];
         log.debug(

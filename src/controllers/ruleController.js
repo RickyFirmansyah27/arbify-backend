@@ -1,4 +1,4 @@
-import { CreateRule, GetRules, GetRuleById, UpdateRule, DeleteRule } from '../service/dbService.js';
+import { CreateRule, GetRules, GetRulesByUser, GetRuleById, UpdateRule, DeleteRule } from '../service/dbService.js';
 import { RunBacktest } from '../service/ruleEngineService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../helper/logger.js';
@@ -8,7 +8,9 @@ const log = Logger.with('RuleController');
 export const RuleController = {
   getRules: async (c) => {
     try {
-      const rules = await GetRules();
+      const user = c.get('user');
+      const userId = (user && user.id) ? user.id : 1;
+      const rules = await GetRulesByUser(userId);
       return BaseResponse(c, 'Successfully retrieved rules', 'success', rules);
     } catch (err) {
       log.error(`Failed to get rules: ${err.message}`);
@@ -35,17 +37,30 @@ export const RuleController = {
 
   createRule: async (c) => {
     try {
+      const user = c.get('user');
+      const userId = (user && user.id) ? user.id : 1;
       const body = await c.req.json();
       if (!body.name || !body.symbol || !body.rule_type || body.threshold === undefined || body.time_window_hours === undefined) {
         return BaseResponse(c, 'Missing required fields (name, symbol, rule_type, threshold, time_window_hours)', 'badRequest');
       }
 
-      const validTypes = ['PRICE_DROP_PERCENT', 'PRICE_RISE_PERCENT', 'PRICE_ABOVE', 'PRICE_BELOW'];
+      // Gating: Free tier users can only create rules for BTC, ETH, SOL
+      const allowedFreeCoins = ['btc', 'eth', 'sol', 'btcusdt', 'ethusdt', 'solusdt'];
+      const userRole = user ? user.role : 'FREE';
+      if (userRole === 'FREE' && !allowedFreeCoins.includes(body.symbol.toLowerCase())) {
+        return BaseResponse(
+          c,
+          'Sebagai pengguna tier FREE, Anda hanya dapat membuat alert untuk koin BTC, ETH, dan SOL. Silakan tingkatkan akun Anda.',
+          'forbidden'
+        );
+      }
+
+      const validTypes = ['PRICE_DROP_PERCENT', 'PRICE_RISE_PERCENT', 'PRICE_ABOVE', 'PRICE_BELOW', 'SPREAD_ABOVE'];
       if (!validTypes.includes(body.rule_type)) {
         return BaseResponse(c, `Invalid rule type. Must be one of: ${validTypes.join(', ')}`, 'badRequest');
       }
 
-      const result = await CreateRule({
+      const result = await CreateRule(userId, {
         name: body.name,
         symbol: body.symbol.toLowerCase(),
         rule_type: body.rule_type,
@@ -84,7 +99,7 @@ export const RuleController = {
       const time_window_hours = body.time_window_hours !== undefined ? Number(body.time_window_hours) : existing.time_window_hours;
       const is_active = body.is_active !== undefined ? Number(body.is_active) : existing.is_active;
 
-      const validTypes = ['PRICE_DROP_PERCENT', 'PRICE_RISE_PERCENT', 'PRICE_ABOVE', 'PRICE_BELOW'];
+      const validTypes = ['PRICE_DROP_PERCENT', 'PRICE_RISE_PERCENT', 'PRICE_ABOVE', 'PRICE_BELOW', 'SPREAD_ABOVE'];
       if (!validTypes.includes(rule_type)) {
         return BaseResponse(c, `Invalid rule type. Must be one of: ${validTypes.join(', ')}`, 'badRequest');
       }
@@ -121,6 +136,7 @@ export const RuleController = {
 
   runBacktest: async (c) => {
     try {
+      const user = c.get('user') || { id: null, role: 'FREE' };
       const body = await c.req.json();
       const { rule_id, from, to } = body;
 
@@ -131,6 +147,34 @@ export const RuleController = {
       const rule = await GetRuleById(Number(rule_id));
       if (!rule) {
         return BaseResponse(c, `Rule with ID ${rule_id} not found`, 'notFound');
+      }
+
+      // Gating 1: Free tier coin limitations
+      const allowedFreeCoins = ['btc', 'eth', 'sol', 'btcusdt', 'ethusdt', 'solusdt'];
+      const userRole = user.role || 'FREE';
+      if (userRole === 'FREE' && !allowedFreeCoins.includes(rule.symbol.toLowerCase())) {
+        return BaseResponse(
+          c,
+          'Sebagai pengguna tier FREE, Anda hanya dapat melakukan backtest untuk koin BTC, ETH, dan SOL. Silakan tingkatkan akun Anda.',
+          'forbidden'
+        );
+      }
+
+      // Gating 2: Date range limitations based on tier (Free: 3 days, Starter: 7 days, Pro/Elite: 30 days)
+      const fromTime = new Date(from).getTime();
+      const toTime = new Date(to).getTime();
+      const diffDays = (toTime - fromTime) / (1000 * 60 * 60 * 24);
+
+      let maxDays = 3;
+      if (userRole === 'STARTER') maxDays = 7;
+      else if (userRole === 'PRO' || userRole === 'ELITE') maxDays = 30;
+
+      if (diffDays > maxDays) {
+        return BaseResponse(
+          c,
+          `Sebagai pengguna tier ${userRole}, Anda hanya dapat melakukan backtest maksimal ${maxDays} hari. Silakan tingkatkan akun Anda untuk rentang simulasi yang lebih luas.`,
+          'forbidden'
+        );
       }
 
       const result = await RunBacktest(rule, from, to);

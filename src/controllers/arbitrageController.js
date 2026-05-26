@@ -2,6 +2,10 @@ import { RunSpreadScan, GetCachedScan, GetOpportunitiesForCoin } from '../servic
 import { BaseResponse } from '../helper/baseResponse.js';
 import _ from 'lodash';
 
+// IP store for free matrix request rate-limiting
+const freeMatrixRequests = new Map();
+const FREE_COINS = new Set(['btc', 'eth', 'sol']);
+
 export const ArbitrageController = {
 
   /**
@@ -14,9 +18,33 @@ export const ArbitrageController = {
    */
   getMatrix: async (c) => {
     try {
+      const user = c.get('user') || { id: null, role: 'FREE' };
       const coin = c.req.query('coin');
       const minSpread = parseFloat(c.req.query('minSpread') || '0');
       const limit = parseInt(c.req.query('limit') || '100', 10);
+
+      // Freemium: 60s delay/rate-limit check for FREE tier
+      if (user.role === 'FREE') {
+        const clientIp = c.req.header('x-forwarded-for') ||
+                         c.req.header('x-real-ip') ||
+                         '127.0.0.1';
+        const now = Date.now();
+        const lastRequest = freeMatrixRequests.get(clientIp) || 0;
+        
+        if (now - lastRequest < 60000) {
+          return c.json({
+            success: false,
+            statusCode: 429,
+            message: 'Jeda request 60 detik aktif untuk tier FREE. Silakan upgrade ke STARTER untuk akses real-time.'
+          }, 429);
+        }
+        freeMatrixRequests.set(clientIp, now);
+      }
+
+      // Freemium: Gating coins selection for FREE tier
+      if (user.role === 'FREE' && coin && !FREE_COINS.has(coin.toLowerCase())) {
+        return BaseResponse(c, 'Akses terbatas untuk pengguna FREE. Koin ini terkunci.', 'forbidden');
+      }
 
       // Use cached result if available; otherwise trigger a fresh scan
       let scan = GetCachedScan();
@@ -26,7 +54,10 @@ export const ArbitrageController = {
 
       let matrix = scan.matrix;
 
-      if (coin) {
+      // Filter by role coin access
+      if (user.role === 'FREE') {
+        matrix = _.filter(matrix, (op) => FREE_COINS.has(op.coin.toLowerCase()));
+      } else if (coin) {
         matrix = _.filter(matrix, (op) => op.coin === coin.toLowerCase());
       }
 
@@ -41,7 +72,7 @@ export const ArbitrageController = {
       };
 
       return BaseResponse(c, 'Arbitrage matrix retrieved successfully', 'success', result);
-    } catch {
+    } catch (err) {
       return BaseResponse(c, 'Failed to compute arbitrage matrix', 'internalServerError');
     }
   },
@@ -56,9 +87,14 @@ export const ArbitrageController = {
    */
   getOpportunities: async (c) => {
     try {
+      const user = c.get('user') || { id: null, role: 'FREE' };
       const coin = c.req.query('coin');
       const limit = parseInt(c.req.query('limit') || '20', 10);
       const localOnly = c.req.query('localOnly') === 'true';
+
+      if (user.role === 'FREE' && coin && !FREE_COINS.has(coin.toLowerCase())) {
+        return BaseResponse(c, 'Akses terbatas untuk pengguna FREE. Koin ini terkunci.', 'forbidden');
+      }
 
       let scan = GetCachedScan();
       if (!scan) {
@@ -71,18 +107,33 @@ export const ArbitrageController = {
         opportunities = GetOpportunitiesForCoin(coin.toLowerCase());
       }
 
+      // Filter by role coin access
+      if (user.role === 'FREE') {
+        opportunities = _.filter(opportunities, (op) => FREE_COINS.has(op.coin.toLowerCase()));
+      }
+
       if (localOnly) {
         opportunities = _.filter(opportunities, 'isLocalRoute');
       }
 
+      // Gating opportunity count limits by tier
+      let maxLimit = limit;
+      if (user.role === 'FREE') {
+        maxLimit = Math.min(limit, 3);
+      } else if (user.role === 'STARTER') {
+        maxLimit = Math.min(limit, 10);
+      } else if (user.role === 'PRO') {
+        maxLimit = Math.min(limit, 20);
+      }
+
       const result = {
-        count: Math.min(opportunities.length, limit),
+        count: Math.min(opportunities.length, maxLimit),
         scanTimestamp: scan.scanTimestamp,
-        opportunities: opportunities.slice(0, limit),
+        opportunities: opportunities.slice(0, maxLimit),
       };
 
       return BaseResponse(c, 'Top arbitrage opportunities retrieved', 'success', result);
-    } catch {
+    } catch (err) {
       return BaseResponse(c, 'Failed to retrieve opportunities', 'internalServerError');
     }
   },

@@ -12,12 +12,23 @@ import { InitBinanceWebSocket, CloseBinanceWebSocket } from './service/binanceSe
 import { InitBybitWebSocket, CloseBybitWebSocket } from './service/bybitService.js';
 import { SyncHistoricalData, SyncHistoricalKlines } from './service/historicalService.js';
 import { StartSpreadScanner } from './service/scannerService.js';
+import { StartTelegramBotPoller, StopTelegramBotPoller } from './service/telegramService.js';
 import { config } from "./config/globalConfig.js";
 
 const log = Logger.with('Qrypto');
 const PORT = process.env.PORT || 3000;
 const factory = createFactory();
 const app = factory.createApp();
+
+// ─── Security Startup Checks ───────────────────────────────────────────────────
+if (!process.env.JWT_SECRET) {
+  log.warn('⚠️  [SECURITY] JWT_SECRET env var is NOT set! Using insecure hardcoded fallback.');
+  log.warn('⚠️  [SECURITY] Set JWT_SECRET in your .env or Fly.io secrets before going live!');
+}
+if (!process.env.ALLOW_ORIGIN) {
+  log.warn('⚠️  [SECURITY] ALLOW_ORIGIN is not set — CORS is open to all origins (*).');
+  log.warn('⚠️  [SECURITY] Set ALLOW_ORIGIN to your frontend URL before going live!');
+}
 
 app.use('*', cors({
   origin: (origin, c) => {
@@ -49,6 +60,7 @@ log.info('Database migration check complete');
 StartPricePoller();
 InitBinanceWebSocket();
 InitBybitWebSocket();
+StartTelegramBotPoller();
 
 // Start the spread matrix scanner (reads from memory — no HTTP cost)
 globalThis.setTimeout(() => {
@@ -171,6 +183,7 @@ const shutdown = (signal) => {
   clearInterval(snapshotIntervalId);
   CloseBinanceWebSocket();
   CloseBybitWebSocket();
+  StopTelegramBotPoller();
   process.exit(0);
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));
