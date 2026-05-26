@@ -151,15 +151,6 @@ export const DeleteOlderTicks = async (durationSeconds = 172800) => {
   });
 };
 
-export const DeleteOlderRealtimeTicks = async (durationSeconds = 7200) => {
-  const cutoff = Date.now() - durationSeconds * 1000;
-  for (const [sym, ticks] of realtimeTicksStore.entries()) {
-    while (ticks.length > 0 && ticks[0].timestamp < cutoff) {
-      ticks.shift();
-    }
-  }
-  return { rowsAffected: 0 };
-};
 
 export const DeleteOlderHistoricalKlines = async (durationSeconds = 5184000) => {
   const cutoff = Date.now() - durationSeconds * 1000;

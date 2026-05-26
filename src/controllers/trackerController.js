@@ -36,8 +36,8 @@ export const TrackerController = {
     const symbol = c.req.param('symbol');
     const windowParam = c.req.query('window');
     const parsed = parseInt(windowParam, 10);
-    let windowSeconds = 172800;
-    if (windowParam && !isNaN(parsed) && parsed > windowSeconds) {
+    let windowSeconds = 300;
+    if (windowParam && !isNaN(parsed)) {
       windowSeconds = parsed;
     }
     const stats = await QueryDatabaseStats(symbol, windowSeconds);

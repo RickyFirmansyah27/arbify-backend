@@ -8,7 +8,6 @@ const cleanEnvVar = (val) => {
 export const config = {
   db: {
     path: cleanEnvVar(process.env.DB_PATH) || 'crypto.db',
-    realtimeCleanupIntervalMs: Number(process.env.DB_REALTIME_CLEANUP_INTERVAL_MS),
     ledgerCleanupIntervalMs: Number(process.env.DB_LEDGER_CLEANUP_INTERVAL_MS),
     historicalCleanupIntervalMs: Number(process.env.DB_HISTORICAL_CLEANUP_INTERVAL_MS),
     historyWindowSeconds: Number(process.env.DB_HISTORY_WINDOW_SECONDS) || 300,

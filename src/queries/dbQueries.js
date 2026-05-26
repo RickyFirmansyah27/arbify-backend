@@ -18,15 +18,7 @@ export const DROP_AND_CREATE_TABLES = `
   CREATE INDEX IF NOT EXISTS idx_price_ticks_symbol_timestamp
     ON price_ticks(symbol, timestamp);
 
-  CREATE TABLE IF NOT EXISTS realtime_ticks (
-    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-    timestamp           INTEGER NOT NULL,
-    symbol              TEXT    NOT NULL,
-    price               REAL    NOT NULL,
-    received_at         TEXT    NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_realtime_ticks_symbol_timestamp
-    ON realtime_ticks(symbol, timestamp);
+
 
   CREATE TABLE IF NOT EXISTS historical_klines (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -70,34 +62,6 @@ export const INSERT_TICK = `
   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
-export const INSERT_REALTIME_TICK = `
-  INSERT INTO realtime_ticks (timestamp, symbol, price, received_at)
-  VALUES (?, ?, ?, ?)
-`;
-
-export const GET_REALTIME_HISTORY = `
-  SELECT * FROM realtime_ticks
-  WHERE symbol = ? AND timestamp >= ?
-  ORDER BY timestamp ASC
-`;
-
-export const GET_LATEST_REALTIME_TICK = `
-  SELECT * FROM realtime_ticks
-  WHERE symbol = ?
-  ORDER BY timestamp DESC
-  LIMIT 1
-`;
-
-export const GET_PRICE_STATS = `
-  SELECT
-    MIN(price) AS minPrice,
-    MAX(price) AS maxPrice,
-    AVG(price) AS avgPrice,
-    COUNT(*)   AS totalTicks
-  FROM realtime_ticks
-  WHERE symbol = ? AND timestamp >= ?
-`;
-
 export const GET_LEDGER_BY_SYMBOL = `
   SELECT * FROM price_ticks
   WHERE symbol = ? AND timestamp >= ?
@@ -127,10 +91,6 @@ export const DELETE_OLD_TICKS = `
   WHERE timestamp < ?
 `;
 
-export const DELETE_OLD_REALTIME_TICKS = `
-  DELETE FROM realtime_ticks
-  WHERE timestamp < ?
-`;
 
 export const DELETE_OLD_HISTORICAL_KLINES = `
   DELETE FROM historical_klines

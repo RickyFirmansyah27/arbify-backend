@@ -6,7 +6,7 @@ import { ErrorHandler } from './middleware/errorHandler.js';
 import { BaseResponse } from './helper/baseResponse.js';
 import { router } from './routes/index.js';
 import { Logger } from './helper/logger.js';
-import { checkDbHealth, DeleteOlderRealtimeTicks, DeleteOlderTicks, DeleteOlderHistoricalKlines } from './service/dbService.js';
+import { checkDbHealth, DeleteOlderTicks, DeleteOlderHistoricalKlines } from './service/dbService.js';
 import { StartPricePoller } from './service/aggregatorService.js';
 import { InitBinanceWebSocket } from './service/binanceService.js';
 import { SyncHistoricalData, SyncHistoricalKlines } from './service/historicalService.js';
@@ -52,11 +52,6 @@ globalThis.setInterval(() => {
   });
 }, 900000);
 
-globalThis.setInterval(() => {
-  DeleteOlderRealtimeTicks().catch((err) => {
-    log.error(`Periodic realtime ticks cleanup failed: ${err.message}`);
-  });
-}, config.db.realtimeCleanupIntervalMs);
 globalThis.setInterval(() => {
   DeleteOlderTicks().catch((err) => {
     log.error(`Periodic ledger ticks cleanup failed: ${err.message}`);
