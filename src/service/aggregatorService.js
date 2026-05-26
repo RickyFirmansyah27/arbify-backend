@@ -129,79 +129,112 @@ const FetchCoinGeckoBatch = async () => {
   return {};
 };
 
+let latestMarketData = null;
+let latestHealthStatus = {
+  binance: 'UP',
+  coincap: 'UP',
+  coingecko: 'UP',
+  status: 'UP'
+};
+let activeMarketDataPromise = null;
+
 // ─── Main aggregator ──────────────────────────────────────────────────────────
 
 export const GetMarketDataFromSources = async () => {
-  const coins = COIN_KEYS;
+  if (activeMarketDataPromise) {
+    log.info('Awaiting active market data fetch already in progress...');
+    return activeMarketDataPromise;
+  }
 
-  const [coincapAll, coingeckoAll, ...binanceResults] = await Promise.all([
-    FetchCoinCapBatch(),
-    FetchCoinGeckoBatch(),
-    ...coins.map((coin) => {
-      return FetchBinancePrice(coinConfig[coin].binance);
-    }),
-  ]);
+  activeMarketDataPromise = (async () => {
+    try {
+      const coins = COIN_KEYS;
 
-  const results = {};
-  coins.forEach((coin, i) => {
-    const coinItemConfig = coinConfig[coin];
-    const binanceData = binanceResults[i] ?? null;
-    const coincapData = coincapAll[coin] ?? null;
-    const coingeckoData = coingeckoAll[coinItemConfig.coingecko] ?? null;
+      const [coincapAll, coingeckoAll, ...binanceResults] = await Promise.all([
+        FetchCoinCapBatch(),
+        FetchCoinGeckoBatch(),
+        ...coins.map((coin) => {
+          return FetchBinancePrice(coinConfig[coin].binance);
+        }),
+      ]);
 
-    results[coin + 'usdt'] = {
-      symbol: coin.toUpperCase(),
+      const results = {};
+      coins.forEach((coin, i) => {
+        const coinItemConfig = coinConfig[coin];
+        const binanceData = binanceResults[i] ?? null;
+        const coincapData = coincapAll[coin] ?? null;
+        const coingeckoData = coingeckoAll[coinItemConfig.coingecko] ?? null;
 
-      binance: binanceData?.price ?? null,
-      coincap: coincapData?.price ?? null,
-      coingecko: coingeckoData?.price ?? null,
+        results[coin + 'usdt'] = {
+          symbol: coin.toUpperCase(),
 
-      binanceChange24h: binanceData?.change24h ?? null,
-      coincapChange24h: coincapData?.change24h ?? null,
-      coingeckoChange24h: coingeckoData?.change24h ?? null,
+          binance: binanceData?.price ?? null,
+          coincap: coincapData?.price ?? null,
+          coingecko: coingeckoData?.price ?? null,
 
-      binanceVolume24h: binanceData?.volume24h ?? null,
-      coincapVolume24h: coincapData?.volume24h ?? null,
-      coingeckoVolume24h: coingeckoData?.volume24h ?? null,
+          binanceChange24h: binanceData?.change24h ?? null,
+          coincapChange24h: coincapData?.change24h ?? null,
+          coingeckoChange24h: coingeckoData?.change24h ?? null,
 
-      coincapMarketCap: coincapData?.marketCap ?? null,
-      coingeckoMarketCap: coingeckoData?.marketCap ?? null,
+          binanceVolume24h: binanceData?.volume24h ?? null,
+          coincapVolume24h: coincapData?.volume24h ?? null,
+          coingeckoVolume24h: coingeckoData?.volume24h ?? null,
 
-      timestamp: new Date().toISOString(),
-    };
-  });
+          coincapMarketCap: coincapData?.marketCap ?? null,
+          coingeckoMarketCap: coingeckoData?.marketCap ?? null,
 
+          timestamp: new Date().toISOString(),
+        };
+      });
 
-  const successfulBinanceFetches = binanceResults.filter(Boolean).length;
-  const successfulCoinCapFetches = Object.keys(coincapAll).length;
-  const successfulCoinGeckoFetches = Object.keys(coingeckoAll).length;
-  log.info(`Market data refreshed | Binance: ${successfulBinanceFetches}/${coins.length} | CoinCap: ${successfulCoinCapFetches}/${coins.length} | CoinGecko: ${successfulCoinGeckoFetches}/${coins.length}`);
+      const successfulBinanceFetches = binanceResults.filter(Boolean).length;
+      const successfulCoinCapFetches = Object.keys(coincapAll).length;
+      const successfulCoinGeckoFetches = Object.keys(coingeckoAll).length;
 
-  return results;
+      // Update health status based on these fetches
+      const binanceStatus = successfulBinanceFetches > 0 ? 'UP' : 'DOWN';
+      const coincapStatus = successfulCoinCapFetches > 0 ? 'UP' : 'DOWN';
+      const coingeckoStatus = successfulCoinGeckoFetches > 0 ? 'UP' : 'DOWN';
+
+      let status = 'UP';
+      if (binanceStatus === 'DOWN' || coincapStatus === 'DOWN' || coingeckoStatus === 'DOWN') {
+        status = 'DEGRADED';
+      }
+      if (binanceStatus === 'DOWN' && coincapStatus === 'DOWN' && coingeckoStatus === 'DOWN') {
+        status = 'DOWN';
+      }
+
+      latestHealthStatus = {
+        binance: binanceStatus,
+        coincap: coincapStatus,
+        coingecko: coingeckoStatus,
+        status
+      };
+
+      log.info(`Market data refreshed | Binance: ${successfulBinanceFetches}/${coins.length} | CoinCap: ${successfulCoinCapFetches}/${coins.length} | CoinGecko: ${successfulCoinGeckoFetches}/${coins.length}`);
+
+      latestMarketData = results;
+      return results;
+    } finally {
+      activeMarketDataPromise = null;
+    }
+  })();
+
+  return activeMarketDataPromise;
 };
 
 // ─── Health check ─────────────────────────────────────────────────────────────
 
 export const CheckIntegrationsHealth = async () => {
-  const [binance, coincapAll, coingeckoAll] = await Promise.all([
-    FetchBinancePrice('BTCUSDT'),
-    FetchCoinCapBatch(),
-    FetchCoinGeckoBatch(),
-  ]);
-
-  const binanceStatus = binance ? 'UP' : 'DOWN';
-  const coincapStatus = (coincapAll && coincapAll.btc) ? 'UP' : 'DOWN';
-  const coingeckoStatus = coingeckoAll.bitcoin ? 'UP' : 'DOWN';
-
-  let status = 'UP';
-  if (binanceStatus === 'DOWN' || coincapStatus === 'DOWN' || coingeckoStatus === 'DOWN') {
-    status = 'DEGRADED';
+  if (latestMarketData) {
+    return latestHealthStatus;
   }
-  if (binanceStatus === 'DOWN' && coincapStatus === 'DOWN' && coingeckoStatus === 'DOWN') {
-    status = 'DOWN';
+  if (activeMarketDataPromise) {
+    await activeMarketDataPromise;
+    return latestHealthStatus;
   }
-
-  return { binance: binanceStatus, coincap: coincapStatus, coingecko: coingeckoStatus, status };
+  await GetMarketDataFromSources();
+  return latestHealthStatus;
 };
 
 
