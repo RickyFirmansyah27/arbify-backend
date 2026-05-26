@@ -38,13 +38,16 @@ log.info('Database connection successful');
 StartPricePoller();
 InitBinanceWebSocket();
 
-SyncHistoricalData().catch((err) => {
-  log.error(`Startup historical sync failed: ${err.message}`);
-});
+globalThis.setTimeout(() => {
+  log.info('Starting delayed historical data sync in background...');
+  SyncHistoricalData().catch((err) => {
+    log.error(`Startup historical sync failed: ${err.message}`);
+  });
 
-SyncHistoricalKlines().catch((err) => {
-  log.error(`Startup 30-day historical klines sync failed: ${err.message}`);
-});
+  SyncHistoricalKlines().catch((err) => {
+    log.error(`Startup 30-day historical klines sync failed: ${err.message}`);
+  });
+}, 10000);
 
 const historicalSyncIntervalId = globalThis.setInterval(() => {
   SyncHistoricalData().catch((err) => {
@@ -74,7 +77,7 @@ const shutdown = (signal) => {
   process.exit(0);
 };
 process.on('SIGTERM', () => shutdown('SIGTERM'));
-process.on('SIGINT',  () => shutdown('SIGINT'));
+process.on('SIGINT', () => shutdown('SIGINT'));
 
 serve({
   fetch: app.fetch,
