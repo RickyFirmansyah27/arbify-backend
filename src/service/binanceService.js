@@ -9,6 +9,7 @@ const BINANCE_WS_URL = 'wss://stream.binance.com:9443/stream?streams=btcusdt@tic
 let ws = null;
 let isReconnecting = false;
 let reconnectTimer = null;
+let reconnectAttempts = 0; // tracks consecutive failures for exponential backoff
 
 // ─── SSE Subscriptions ───────────────────────────────────────────────────────
 
@@ -53,6 +54,7 @@ export const InitBinanceWebSocket = () => {
   ws.on('open', () => {
     log.info('Connected to Binance WebSocket successfully.');
     isReconnecting = false;
+    reconnectAttempts = 0; // reset backoff counter on successful connection
     if (reconnectTimer) {
       clearTimeout(reconnectTimer);
       reconnectTimer = null;
@@ -114,7 +116,12 @@ const ScheduleReconnect = () => {
     return;
   }
   isReconnecting = true;
-  log.info('Auto-reconnect triggered. Retrying connection in 5 seconds...');
+  reconnectAttempts++;
+
+  // Exponential backoff: 5s → 10s → 20s → 40s → cap at 60s
+  const delay = Math.min(5000 * Math.pow(2, reconnectAttempts - 1), 60000);
+  const delaySec = delay / 1000;
+  log.info(`Auto-reconnect triggered. Retrying in ${delaySec}s (attempt #${reconnectAttempts})...`);
 
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
@@ -124,7 +131,7 @@ const ScheduleReconnect = () => {
     isReconnecting = false;
     reconnectTimer = null;
     InitBinanceWebSocket();
-  }, 5000);
+  }, delay);
 };
 
 export const CloseBinanceWebSocket = () => {

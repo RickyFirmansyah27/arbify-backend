@@ -2,6 +2,7 @@ import { SubscribeToTicks, UnsubscribeFromTicks } from '../service/binanceServic
 import { Logger } from '../helper/logger.js';
 
 const log = Logger.with('StreamController');
+const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || '*';
 
 const VALID_SYMBOLS = new Set(['btcusdt', 'ethusdt', 'solusdt']);
 
@@ -57,7 +58,7 @@ export const StreamController = {
           'Cache-Control': 'no-cache',
           'Connection': 'keep-alive',
           'X-Accel-Buffering': 'no',
-          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Origin': ALLOW_ORIGIN,
           'Access-Control-Allow-Methods': 'GET, OPTIONS',
           'Access-Control-Allow-Headers': 'Content-Type',
         },

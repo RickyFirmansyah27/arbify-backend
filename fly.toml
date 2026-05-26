@@ -5,17 +5,22 @@
 
 app = 'qrypto-backend'
 primary_region = 'sin'
+kill_signal = 'SIGTERM'
+kill_timeout = '10s'
 
 [build]
 
 [env]
   ALLOW_ORIGIN = '*'
   CACHE_TTL_MS = '30000'
-  DB_CLEANUP_INTERVAL_MS = '15000'
+  DB_LEDGER_CLEANUP_INTERVAL_MS = '3600000'
+  DB_HISTORICAL_CLEANUP_INTERVAL_MS = '86400000'
   DB_HISTORY_WINDOW_SECONDS = '300'
   DB_PATH = '/data/crypto.db'
   NODE_ENV = 'production'
   PORT = '3000'
+  # TURSO_DATABASE_URL and TURSO_AUTH_TOKEN must be set via Fly secrets, NOT here:
+  #   fly secrets set TURSO_DATABASE_URL="libsql://..." TURSO_AUTH_TOKEN="..."
 
 [[mounts]]
   source = 'qrypto_data'
@@ -30,8 +35,8 @@ primary_region = 'sin'
 
   [http_service.concurrency]
     type = 'connections'
-    hard_limit = 100
-    soft_limit = 80
+    hard_limit = 50
+    soft_limit = 30
 
 [[vm]]
   cpu_kind = 'shared'

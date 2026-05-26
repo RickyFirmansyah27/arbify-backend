@@ -8,7 +8,7 @@ import { router } from './routes/index.js';
 import { Logger } from './helper/logger.js';
 import { checkDbHealth, DeleteOlderTicks, DeleteOlderHistoricalKlines } from './service/dbService.js';
 import { StartPricePoller } from './service/aggregatorService.js';
-import { InitBinanceWebSocket } from './service/binanceService.js';
+import { InitBinanceWebSocket, CloseBinanceWebSocket } from './service/binanceService.js';
 import { SyncHistoricalData, SyncHistoricalKlines } from './service/historicalService.js';
 import { config } from "./config/globalConfig.js";
 
@@ -46,22 +46,35 @@ SyncHistoricalKlines().catch((err) => {
   log.error(`Startup 30-day historical klines sync failed: ${err.message}`);
 });
 
-globalThis.setInterval(() => {
+const historicalSyncIntervalId = globalThis.setInterval(() => {
   SyncHistoricalData().catch((err) => {
     log.error(`Periodic historical sync failed: ${err.message}`);
   });
 }, 900000);
 
-globalThis.setInterval(() => {
+const ledgerCleanupIntervalId = globalThis.setInterval(() => {
   DeleteOlderTicks().catch((err) => {
     log.error(`Periodic ledger ticks cleanup failed: ${err.message}`);
   });
 }, config.db.ledgerCleanupIntervalMs);
-globalThis.setInterval(() => {
+
+const historicalCleanupIntervalId = globalThis.setInterval(() => {
   DeleteOlderHistoricalKlines().catch((err) => {
     log.error(`Periodic historical klines cleanup failed: ${err.message}`);
   });
 }, config.db.historicalCleanupIntervalMs);
+
+// ─── Graceful shutdown (Fly.io sends SIGTERM before stopping the machine) ─────
+const shutdown = (signal) => {
+  log.info(`${signal} received — shutting down gracefully...`);
+  clearInterval(historicalSyncIntervalId);
+  clearInterval(ledgerCleanupIntervalId);
+  clearInterval(historicalCleanupIntervalId);
+  CloseBinanceWebSocket();
+  process.exit(0);
+};
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT',  () => shutdown('SIGINT'));
 
 serve({
   fetch: app.fetch,

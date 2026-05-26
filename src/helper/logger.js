@@ -16,7 +16,7 @@ const formatLog = winston.format.combine(
 );
 
 const winstonLogger = winston.createLogger({
-  level: 'debug',
+  level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
   format: formatLog,
   transports: [
     new winston.transports.Console()
