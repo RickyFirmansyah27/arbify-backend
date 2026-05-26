@@ -27,6 +27,9 @@ const coincapBaseURL = cleanEnvVar(process.env.COINCAP_BASE_URL || process.env.C
 const coingeckoBaseURL = cleanEnvVar(process.env.COINGECKO_BASE_URL || process.env.COINGECKO_REST_URL || 'https://api.coingecko.com/api/v3');
 const bybitBaseURL = cleanEnvVar(process.env.BYBIT_BASE_URL || 'https://api.bybit.com/v5');
 const gateioBaseURL = cleanEnvVar(process.env.GATEIO_BASE_URL || 'https://api.gateio.ws/api/v4');
+const tokocryptoBaseURL = cleanEnvVar(process.env.TOKOCRYPTO_BASE_URL || 'https://api.tokocrypto.com/open/v1');
+const indodaxBaseURL = cleanEnvVar(process.env.INDODAX_BASE_URL || 'https://api.indodax.com/api');
+const exchangeRateBaseURL = cleanEnvVar(process.env.EXCHANGERATE_BASE_URL || 'https://open.er-api.com/v6');
 
 const coincapApiKey = cleanEnvVar(process.env.COINCAP_API_KEY);
 const coingeckoApiKey = cleanEnvVar(process.env.COINGECKO_API_KEY);
@@ -46,6 +49,21 @@ export const bybitClient = createHttpClient(
 export const gateioClient = createHttpClient(
   gateioBaseURL,
   Number(process.env.GATEIO_TIMEOUT_MS) || 5000
+);
+
+export const tokocryptoClient = createHttpClient(
+  tokocryptoBaseURL,
+  Number(process.env.TOKOCRYPTO_TIMEOUT_MS) || 5000
+);
+
+export const indodaxClient = createHttpClient(
+  indodaxBaseURL,
+  Number(process.env.INDODAX_TIMEOUT_MS) || 5000
+);
+
+export const exchangeRateClient = createHttpClient(
+  exchangeRateBaseURL,
+  Number(process.env.EXCHANGERATE_TIMEOUT_MS) || 5000
 );
 
 export const coincapClient = createHttpClient(
@@ -78,24 +96,25 @@ export const withRetry = async (executeCall, options = {}) => {
     try {
       return await executeCall();
     } catch (error) {
+      const err = /** @type {any} */ (error);
       attempt++;
 
-      const isExplicitTimeout = error.code === 'ECONNABORTED';
-      const isNetworkTimeout = error.code === 'ETIMEDOUT';
-      const isRateLimit = error.response?.status === 429;
-      const isServerError = error.response?.status !== undefined && error.response.status >= 500;
+      const isExplicitTimeout = err.code === 'ECONNABORTED';
+      const isNetworkTimeout = err.code === 'ETIMEDOUT';
+      const isRateLimit = err.response?.status === 429;
+      const isServerError = err.response?.status !== undefined && err.response.status >= 500;
 
       const isRetryable = isExplicitTimeout || isNetworkTimeout || isRateLimit || isServerError;
 
       if (!isRetryable) {
-        throw error;
+        throw err;
       }
       if (attempt > maxRetries) {
-        throw error;
+        throw err;
       }
 
       if (onRetry) {
-        onRetry(error, attempt);
+        onRetry(err, attempt);
       }
 
       const delay = baseDelayMilliseconds * attempt;

@@ -16,10 +16,4 @@ export const config = {
   cache: {
     ttlMs: Number(process.env.CACHE_TTL_MS) || 30000,
   },
-  coincap: {
-    apiKey: cleanEnvVar(process.env.COINCAP_API_KEY) || '',
-  },
-  coingecko: {
-    apiKey: cleanEnvVar(process.env.COINGECKO_API_KEY) || '',
-  }
 };

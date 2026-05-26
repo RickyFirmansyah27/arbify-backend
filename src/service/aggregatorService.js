@@ -1,6 +1,9 @@
-import { binanceClient, bybitClient, gateioClient, coingeckoClient, withRetry } from '../config/axiosClient.js';
+import { binanceClient, bybitClient, withRetry } from '../config/axiosClient.js';
 import { Logger } from '../helper/logger.js';
 import { config } from '../config/globalConfig.js';
+import { FetchGateioBatch } from './gateioService.js';
+import { FetchTokocryptoPrice } from './tokocryptoService.js';
+import { FetchIndodaxPrice } from './indodaxService.js';
 
 const log = Logger.with('Aggregator');
 
@@ -11,6 +14,34 @@ const coinConfig = {
 };
 
 const COIN_KEYS = Object.keys(coinConfig);
+
+let cachedRate = 16150;
+let lastRateFetch = 0;
+
+const FetchUSDIDR = async () => {
+  const now = Date.now();
+  if (now - lastRateFetch < 3600000) { // 1 hour cache
+    return cachedRate;
+  }
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
+    const res = await fetch('https://open.er-api.com/v6/latest/USD', { signal: controller.signal });
+    clearTimeout(timeoutId);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.rates?.IDR) {
+        cachedRate = data.rates.IDR;
+        lastRateFetch = now;
+        log.info(`Fetched live USD/IDR rate for conversion: ${cachedRate}`);
+        return cachedRate;
+      }
+    }
+  } catch (error) {
+    log.warn(`Failed to fetch USD/IDR rate, using fallback: ${error.message}`);
+  }
+  return cachedRate;
+};
 
 // ─── Source fetchers ─────────────────────────────────────────────────────────
 
@@ -79,46 +110,6 @@ const FetchBybitBatch = async () => {
   return {};
 };
 
-const FetchGateioBatch = async () => {
-  try {
-    const response = await withRetry(
-      () => {
-        return gateioClient.get('/spot/tickers');
-      },
-      {
-        maxRetries: 3,
-        baseDelayMs: 1000,
-        onRetry: (error) => {
-          log.debug(`Gate.io batch tickers retrying | ${error.message}`);
-        }
-      }
-    );
-
-    const list = response.data;
-    if (!Array.isArray(list)) {
-      return {};
-    }
-
-    const out = {};
-    COIN_KEYS.forEach((coin) => {
-      const gateioSymbol = coinConfig[coin].gateio;
-      const ticker = list.find((item) => item.currency_pair === gateioSymbol);
-      if (ticker?.last) {
-        out[coin] = {
-          price: parseFloat(ticker.last),
-          change24h: parseFloat(ticker.change_percentage ?? 0),
-          volume24h: parseFloat(ticker.base_volume ?? 0),
-          marketCap: 0,
-        };
-      }
-    });
-    return out;
-  } catch (error) {
-    log.warn(`Failed to fetch Gate.io ticker batch | ${error.message}`);
-  }
-  return {};
-};
-
 let latestMarketData = null;
 let latestHealthStatus = {
   binance: 'UP',
@@ -140,20 +131,35 @@ export const GetMarketDataFromSources = async () => {
     try {
       const coins = COIN_KEYS;
 
-      const [coincapAll, coingeckoAll, ...binanceResults] = await Promise.all([
+      const [
+        coincapAll,
+        coingeckoAll,
+        indodaxPrices,
+        tokocryptoPrices,
+        ...binanceResults
+      ] = await Promise.all([
         FetchBybitBatch(),
         FetchGateioBatch(),
+        Promise.all(coins.map(coin => FetchIndodaxPrice(coin))),
+        Promise.all(coins.map(coin => FetchTokocryptoPrice(coin))),
         ...coins.map((coin) => {
           return FetchBinancePrice(coinConfig[coin].binance);
         }),
       ]);
 
+      const usdIdrRate = await FetchUSDIDR();
+
       const results = {};
       coins.forEach((coin, i) => {
-        const coinItemConfig = coinConfig[coin];
         const binanceData = binanceResults[i] ?? null;
         const coincapData = coincapAll[coin] ?? null;
         const coingeckoData = coingeckoAll[coin] ?? null;
+
+        const indodaxIdr = indodaxPrices[i];
+        const tokocryptoUsdt = tokocryptoPrices[i];
+
+        const indodaxUsd = indodaxIdr ? indodaxIdr / usdIdrRate : null;
+        const tokocryptoUsd = tokocryptoUsdt ?? null;
 
         results[coin + 'usdt'] = {
           symbol: coin.toUpperCase(),
@@ -161,6 +167,8 @@ export const GetMarketDataFromSources = async () => {
           binance: binanceData?.price ?? null,
           bybit: coincapData?.price ?? null,
           gateio: coingeckoData?.price ?? null,
+          tokocrypto: tokocryptoUsd,
+          indodax: indodaxUsd,
 
           binanceChange24h: binanceData?.change24h ?? null,
           bybitChange24h: coincapData?.change24h ?? null,

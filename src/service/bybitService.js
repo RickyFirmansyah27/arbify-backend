@@ -1,5 +1,6 @@
 import WebSocket from 'ws';
 import { Logger } from '../helper/logger.js';
+import { broadcast } from '../utils/websocket.js';
 
 const log = Logger.with('BybitWS');
 const BYBIT_WS_URL = 'wss://stream.bybit.com/v5/public/linear';
@@ -70,7 +71,15 @@ export const InitBybitWebSocket = () => {
         return;
       }
 
-      // Here you can log, broadcast or save the Bybit real-time price
+      // Broadcast the Bybit tick to the memory EventSource
+      const payloadBroadcast = {
+        symbol: symbol.toLowerCase(),
+        exchange: 'bybit',
+        price: bybitPrice,
+        timestamp: Number(eventTime),
+      };
+      broadcast(symbol.toLowerCase(), payloadBroadcast);
+      
       log.debug(`Bybit WS tick: ${symbol.toUpperCase()} = $${bybitPrice} | ${eventTime}`);
     } catch (error) {
       log.error(`Error processing Bybit WebSocket message: ${error.message}`);

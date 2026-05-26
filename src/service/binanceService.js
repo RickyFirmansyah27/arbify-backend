@@ -24,7 +24,7 @@ export const UnsubscribeFromTicks = (symbol, callback) => {
 };
 
 const BroadcastTick = (symbol, price, timestamp) => {
-  const payload = { symbol: symbol.toLowerCase(), price, timestamp };
+  const payload = { symbol: symbol.toLowerCase(), exchange: 'binance', price, timestamp };
   broadcast(symbol, payload, (error, key) => {
     if (!error) {
       return;
