@@ -4,8 +4,8 @@ export const DROP_AND_CREATE_TABLES = `
     timestamp           TEXT    NOT NULL,
     symbol              TEXT    NOT NULL,
     binance_price       REAL,
-    coincap_price       REAL,
-    coingecko_price     REAL,
+    bybit_price         REAL,
+    gateio_price        REAL,
     best_buy_price      REAL    NOT NULL,
     best_buy_provider   TEXT    NOT NULL,
     best_sell_price     REAL    NOT NULL,
@@ -55,7 +55,7 @@ export const DROP_AND_CREATE_TABLES = `
 
 export const INSERT_TICK = `
   INSERT OR REPLACE INTO price_ticks (
-    timestamp, symbol, binance_price, coincap_price, coingecko_price,
+    timestamp, symbol, binance_price, bybit_price, gateio_price,
     best_buy_price, best_buy_provider, best_sell_price, best_sell_provider,
     spread, spread_percentage, received_at
   )

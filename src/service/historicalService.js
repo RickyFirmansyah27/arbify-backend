@@ -1,4 +1,4 @@
-import { binanceClient, bybitClient, coingeckoClient, withRetry } from '../config/axiosClient.js';
+import { binanceClient, bybitClient, gateioClient, coingeckoClient, withRetry } from '../config/axiosClient.js';
 import { Logger } from '../helper/logger.js';
 import { InsertTick, InsertHistoricalKline, CountHistoricalKlines } from './dbService.js';
 import { config } from '../config/globalConfig.js';
@@ -6,9 +6,9 @@ import { config } from '../config/globalConfig.js';
 const log = Logger.with('HistoricalSync');
 
 const coinConfig = {
-  btc: { binance: 'BTCUSDT', bybit: 'BTCUSDT', coingecko: 'bitcoin' },
-  eth: { binance: 'ETHUSDT', bybit: 'ETHUSDT', coingecko: 'ethereum' },
-  sol: { binance: 'SOLUSDT', bybit: 'SOLUSDT', coingecko: 'solana' },
+  btc: { binance: 'BTCUSDT', bybit: 'BTCUSDT', gateio: 'BTC_USDT', coingecko: 'bitcoin' },
+  eth: { binance: 'ETHUSDT', bybit: 'ETHUSDT', gateio: 'ETH_USDT', coingecko: 'ethereum' },
+  sol: { binance: 'SOLUSDT', bybit: 'SOLUSDT', gateio: 'SOL_USDT', coingecko: 'solana' },
 };
 
 const COIN_KEYS = Object.keys(coinConfig);
@@ -82,34 +82,33 @@ const FetchBybitHistory = async (symbol, limit = 48) => {
   }
   return [];
 };
-const FetchCoinGeckoHistory = async (slug, days = 2) => {
+const FetchGateioHistory = async (symbol, limit = 48) => {
   try {
     const response = await withRetry(
       () => {
-        return coingeckoClient.get(`/coins/${slug}/market_chart`, {
-          params: { vs_currency: 'usd', days, interval: 'hourly' }
+        return gateioClient.get('/spot/candlesticks', {
+          params: { currency_pair: symbol.toUpperCase(), limit, interval: '1h' }
         });
       },
       {
         maxRetries: 3,
-        baseDelayMs: 1500,
+        baseDelayMs: 1000,
         onRetry: (error) => {
-          log.debug(`CoinGecko history retrying for ${slug} | ${error.message}`);
+          log.debug(`Gate.io history retrying for ${symbol} | ${error.message}`);
         }
       }
     );
 
-    const prices = response.data?.prices;
-    if (!Array.isArray(prices)) {
+    if (!Array.isArray(response.data)) {
       return [];
     }
 
-    return prices.map((p) => ({
-      timestamp: new Date(p[0]).toISOString(),
-      price: p[1]
+    return response.data.map((k) => ({
+      timestamp: new Date(Number(k[0]) * 1000).toISOString(),
+      price: parseFloat(k[2]), // Close price
     }));
   } catch (error) {
-    log.warn(`Failed to fetch CoinGecko historical data for ${slug} | ${error.message}`);
+    log.warn(`Failed to fetch Gate.io historical data for ${symbol} | ${error.message}`);
   }
   return [];
 };
@@ -130,14 +129,14 @@ export const SyncHistoricalData = async () => {
     const [binanceData, coincapData, coingeckoData] = await Promise.all([
       FetchBinanceHistory(cfg.binance, 48),
       FetchBybitHistory(cfg.bybit, 48),
-      FetchCoinGeckoHistory(cfg.coingecko, 2)
+      FetchGateioHistory(cfg.gateio, 48)
     ]);
 
-    const merged = {};
+     const merged = {};
     const sources = [
       { data: binanceData, name: 'binance' },
-      { data: coincapData, name: 'coincap' },
-      { data: coingeckoData, name: 'coingecko' }
+      { data: coincapData, name: 'bybit' },
+      { data: coingeckoData, name: 'gateio' }
     ];
 
     sources.forEach(({ data, name }) => {
@@ -149,7 +148,7 @@ export const SyncHistoricalData = async () => {
     });
 
     for (const [timestamp, prices] of Object.entries(merged)) {
-      const activePrices = ['binance', 'coincap', 'coingecko']
+      const activePrices = ['binance', 'bybit', 'gateio']
         .map((provider) => ({ provider, price: prices[provider] }))
         .filter((p) => typeof p.price === 'number' && !isNaN(p.price));
 
@@ -167,8 +166,8 @@ export const SyncHistoricalData = async () => {
         timestamp,
         symbol: coin + 'usdt',
         binance_price: prices.binance ?? null,
-        coincap_price: prices.coincap ?? null,
-        coingecko_price: prices.coingecko ?? null,
+        bybit_price: prices.bybit ?? null,
+        gateio_price: prices.gateio ?? null,
         best_buy_price: bestBuy.price,
         best_buy_provider: bestBuy.provider,
         best_sell_price: bestSell.price,

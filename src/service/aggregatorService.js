@@ -1,13 +1,13 @@
-import { binanceClient, bybitClient, coingeckoClient, withRetry } from '../config/axiosClient.js';
+import { binanceClient, bybitClient, gateioClient, coingeckoClient, withRetry } from '../config/axiosClient.js';
 import { Logger } from '../helper/logger.js';
 import { config } from '../config/globalConfig.js';
 
 const log = Logger.with('Aggregator');
 
 const coinConfig = {
-  btc: { binance: 'BTCUSDT', bybit: 'BTCUSDT', coingecko: 'bitcoin' },
-  eth: { binance: 'ETHUSDT', bybit: 'ETHUSDT', coingecko: 'ethereum' },
-  sol: { binance: 'SOLUSDT', bybit: 'SOLUSDT', coingecko: 'solana' },
+  btc: { binance: 'BTCUSDT', bybit: 'BTCUSDT', gateio: 'BTC_USDT', coingecko: 'bitcoin' },
+  eth: { binance: 'ETHUSDT', bybit: 'ETHUSDT', gateio: 'ETH_USDT', coingecko: 'ethereum' },
+  sol: { binance: 'SOLUSDT', bybit: 'SOLUSDT', gateio: 'SOL_USDT', coingecko: 'solana' },
 };
 
 const COIN_KEYS = Object.keys(coinConfig);
@@ -79,52 +79,42 @@ const FetchBybitBatch = async () => {
   return {};
 };
 
-const FetchCoinGeckoBatch = async () => {
-  const ids = Object.values(coinConfig).map((coin) => {
-    return coin.coingecko;
-  }).join(',');
+const FetchGateioBatch = async () => {
   try {
     const response = await withRetry(
       () => {
-        return coingeckoClient.get('/simple/price', {
-          params: {
-            ids,
-            vs_currencies: 'usd',
-            include_24hr_change: 'true',
-            include_24hr_vol: 'true',
-            include_market_cap: 'true',
-            precision: 'full',
-          },
-        });
+        return gateioClient.get('/spot/tickers');
       },
       {
         maxRetries: 3,
-        baseDelayMs: 1500,
+        baseDelayMs: 1000,
         onRetry: (error) => {
-          log.debug(`CoinGecko batch retrying | ${error.message}`);
+          log.debug(`Gate.io batch tickers retrying | ${error.message}`);
         }
       }
     );
 
-    if (!response.data || typeof response.data !== 'object') {
+    const list = response.data;
+    if (!Array.isArray(list)) {
       return {};
     }
 
-    const result = {};
-    for (const [coinId, marketData] of Object.entries(response.data)) {
-      if (typeof marketData?.usd !== 'number') {
-        continue;
+    const out = {};
+    COIN_KEYS.forEach((coin) => {
+      const gateioSymbol = coinConfig[coin].gateio;
+      const ticker = list.find((item) => item.currency_pair === gateioSymbol);
+      if (ticker?.last) {
+        out[coin] = {
+          price: parseFloat(ticker.last),
+          change24h: parseFloat(ticker.change_percentage ?? 0),
+          volume24h: parseFloat(ticker.base_volume ?? 0),
+          marketCap: 0,
+        };
       }
-      result[coinId] = {
-        price: marketData.usd,
-        change24h: marketData.usd_24h_change ?? 0,
-        volume24h: marketData.usd_24h_vol ?? 0,
-        marketCap: marketData.usd_market_cap ?? 0,
-      };
-    }
-    return result;
+    });
+    return out;
   } catch (error) {
-    log.warn(`Failed to fetch CoinGecko batch prices | ${error.message}`);
+    log.warn(`Failed to fetch Gate.io ticker batch | ${error.message}`);
   }
   return {};
 };
@@ -152,7 +142,7 @@ export const GetMarketDataFromSources = async () => {
 
       const [coincapAll, coingeckoAll, ...binanceResults] = await Promise.all([
         FetchBybitBatch(),
-        FetchCoinGeckoBatch(),
+        FetchGateioBatch(),
         ...coins.map((coin) => {
           return FetchBinancePrice(coinConfig[coin].binance);
         }),
@@ -163,25 +153,25 @@ export const GetMarketDataFromSources = async () => {
         const coinItemConfig = coinConfig[coin];
         const binanceData = binanceResults[i] ?? null;
         const coincapData = coincapAll[coin] ?? null;
-        const coingeckoData = coingeckoAll[coinItemConfig.coingecko] ?? null;
+        const coingeckoData = coingeckoAll[coin] ?? null;
 
         results[coin + 'usdt'] = {
           symbol: coin.toUpperCase(),
 
           binance: binanceData?.price ?? null,
-          coincap: coincapData?.price ?? null,
-          coingecko: coingeckoData?.price ?? null,
+          bybit: coincapData?.price ?? null,
+          gateio: coingeckoData?.price ?? null,
 
           binanceChange24h: binanceData?.change24h ?? null,
-          coincapChange24h: coincapData?.change24h ?? null,
-          coingeckoChange24h: coingeckoData?.change24h ?? null,
+          bybitChange24h: coincapData?.change24h ?? null,
+          gateioChange24h: coingeckoData?.change24h ?? null,
 
           binanceVolume24h: binanceData?.volume24h ?? null,
-          coincapVolume24h: coincapData?.volume24h ?? null,
-          coingeckoVolume24h: coingeckoData?.volume24h ?? null,
+          bybitVolume24h: coincapData?.volume24h ?? null,
+          gateioVolume24h: coingeckoData?.volume24h ?? null,
 
-          coincapMarketCap: coincapData?.marketCap ?? null,
-          coingeckoMarketCap: coingeckoData?.marketCap ?? null,
+          bybitMarketCap: 0,
+          gateioMarketCap: 0,
 
           timestamp: new Date().toISOString(),
         };
@@ -211,7 +201,7 @@ export const GetMarketDataFromSources = async () => {
         status
       };
 
-      log.info(`Market data refreshed | Binance: ${successfulBinanceFetches}/${coins.length} | Bybit: ${successfulCoinCapFetches}/${coins.length} | CoinGecko: ${successfulCoinGeckoFetches}/${coins.length}`);
+      log.info(`Market data refreshed | Binance: ${successfulBinanceFetches}/${coins.length} | Bybit: ${successfulCoinCapFetches}/${coins.length} | Gate.io: ${successfulCoinGeckoFetches}/${coins.length}`);
 
       latestMarketData = results;
       return results;
