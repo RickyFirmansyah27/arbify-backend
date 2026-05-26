@@ -6,6 +6,10 @@ export const DROP_AND_CREATE_TABLES = `
     binance_price       REAL,
     bybit_price         REAL,
     gateio_price        REAL,
+    tokocrypto_price    REAL,
+    indodax_price       REAL,
+    reku_price          REAL,
+    pintu_price         REAL,
     best_buy_price      REAL    NOT NULL,
     best_buy_provider   TEXT    NOT NULL,
     best_sell_price     REAL    NOT NULL,
@@ -53,13 +57,24 @@ export const DROP_AND_CREATE_TABLES = `
   );
 `;
 
+// Safe migration: add local exchange columns to existing databases.
+// SQLite does not support IF NOT EXISTS on ALTER TABLE, so we run each
+// separately and ignore the "duplicate column" error in the migration runner.
+export const MIGRATE_ADD_LOCAL_PRICES = [
+  `ALTER TABLE price_ticks ADD COLUMN tokocrypto_price REAL`,
+  `ALTER TABLE price_ticks ADD COLUMN indodax_price REAL`,
+  `ALTER TABLE price_ticks ADD COLUMN reku_price REAL`,
+  `ALTER TABLE price_ticks ADD COLUMN pintu_price REAL`,
+];
+
 export const INSERT_TICK = `
   INSERT OR REPLACE INTO price_ticks (
     timestamp, symbol, binance_price, bybit_price, gateio_price,
+    tokocrypto_price, indodax_price, reku_price, pintu_price,
     best_buy_price, best_buy_provider, best_sell_price, best_sell_provider,
     spread, spread_percentage, received_at
   )
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
 export const GET_LEDGER_BY_SYMBOL = `

@@ -6,8 +6,8 @@ import { ErrorHandler } from './middleware/errorHandler.js';
 import { BaseResponse } from './helper/baseResponse.js';
 import { router } from './routes/index.js';
 import { Logger } from './helper/logger.js';
-import { checkDbHealth, DeleteOlderTicks, DeleteOlderHistoricalKlines } from './service/dbService.js';
-import { StartPricePoller } from './service/aggregatorService.js';
+import { checkDbHealth, DeleteOlderTicks, DeleteOlderHistoricalKlines, InsertTick, RunMigration } from './service/dbService.js';
+import { StartPricePoller, GetCachedMarketData, GetCachedUSDIDR } from './service/aggregatorService.js';
 import { InitBinanceWebSocket, CloseBinanceWebSocket } from './service/binanceService.js';
 import { InitBybitWebSocket, CloseBybitWebSocket } from './service/bybitService.js';
 import { SyncHistoricalData, SyncHistoricalKlines } from './service/historicalService.js';
@@ -36,6 +36,10 @@ if (!dbConnected) {
   process.exit(1);
 }
 log.info('Database connection successful');
+
+// ─── Safe migration: add local price columns if they don't exist ──────────────
+await RunMigration();
+log.info('Database migration check complete');
 
 StartPricePoller();
 InitBinanceWebSocket();
@@ -69,6 +73,84 @@ const ledgerCleanupIntervalId = globalThis.setInterval(() => {
   });
 }, config.db.ledgerCleanupIntervalMs);
 
+// ─── Snapshot Scheduler: persist all 7-exchange prices every 5 minutes ────────
+// This fills price_ticks with real local exchange data so the history charts
+// show genuine fluctuations instead of the static multiplier flat line.
+const SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+
+const runPriceSnapshot = async () => {
+  try {
+    const market = GetCachedMarketData();
+    const usdIdrRate = GetCachedUSDIDR();
+    if (!market) return; // cache not ready yet
+
+    const now = new Date().toISOString();
+    const entries = Object.entries(market);
+    let saved = 0;
+
+    for (const [symbolKey, d] of entries) {
+      const data = /** @type {any} */ (d);
+      const binancePrice = data?.binance ?? null;
+      if (!binancePrice) continue; // skip if no reference price
+
+      // ── Build list of all available provider prices in USD ────────────────
+      const providers = [
+        { name: 'binance',    price: binancePrice },
+        { name: 'bybit',      price: data.bybit ?? null },
+        { name: 'gateio',     price: data.gateio ?? null },
+        // Local prices arrive in their native currency; convert to USD for comparison
+        { name: 'tokocrypto', price: data.tokocrypto_raw ?? null },           // USDT
+        { name: 'indodax',    price: data.indodax_raw ? data.indodax_raw / usdIdrRate : null }, // IDR → USD
+        { name: 'reku',       price: data.reku_raw    ? data.reku_raw    / usdIdrRate : null }, // IDR → USD
+        { name: 'pintu',      price: data.pintu_raw   ? data.pintu_raw   / usdIdrRate : null }, // IDR → USD
+      ].filter(p => p.price !== null && p.price > 0);
+
+      if (providers.length < 2) continue;
+
+      const prices = providers.map(p => p.price);
+      const minP = Math.min(...prices);
+      const maxP = Math.max(...prices);
+      const bestBuy  = providers.find(p => p.price === minP);
+      const bestSell = providers.find(p => p.price === maxP);
+      const spread = maxP - minP;
+      const spreadPct = minP > 0 ? (spread / minP) * 100 : 0;
+
+      try {
+        await InsertTick({
+          timestamp:          now,
+          symbol:             symbolKey,
+          binance_price:      data.binance ?? null,
+          bybit_price:        data.bybit ?? null,
+          gateio_price:       data.gateio ?? null,
+          tokocrypto_price:   data.tokocrypto_raw ?? null,
+          indodax_price:      data.indodax_raw ?? null,
+          reku_price:         data.reku_raw ?? null,
+          pintu_price:        data.pintu_raw ?? null,
+          best_buy_price:     bestBuy.price,
+          best_buy_provider:  bestBuy.name,
+          best_sell_price:    bestSell.price,
+          best_sell_provider: bestSell.name,
+          spread,
+          spread_percentage:  spreadPct,
+        });
+        saved++;
+      } catch { /* duplicate timestamp is fine — OR REPLACE handles it */ }
+    }
+
+    if (saved > 0) {
+      log.info(`Price snapshot saved: ${saved} symbols to price_ticks (all 7 exchanges)`);
+    }
+  } catch (err) {
+    const e = /** @type {any} */ (err);
+    log.error(`Price snapshot scheduler error: ${e.message}`);
+  }
+};
+
+// First snapshot after 30s (let price poller warm up), then every 5 minutes
+globalThis.setTimeout(runPriceSnapshot, 30000);
+const snapshotIntervalId = globalThis.setInterval(runPriceSnapshot, SNAPSHOT_INTERVAL_MS);
+log.info(`Price snapshot scheduler started — saving every ${SNAPSHOT_INTERVAL_MS / 60000} minutes`);
+
 const historicalCleanupIntervalId = globalThis.setInterval(() => {
   DeleteOlderHistoricalKlines().catch((err) => {
     log.error(`Periodic historical klines cleanup failed: ${err.message}`);
@@ -81,6 +163,7 @@ const shutdown = (signal) => {
   clearInterval(historicalSyncIntervalId);
   clearInterval(ledgerCleanupIntervalId);
   clearInterval(historicalCleanupIntervalId);
+  clearInterval(snapshotIntervalId);
   CloseBinanceWebSocket();
   CloseBybitWebSocket();
   process.exit(0);

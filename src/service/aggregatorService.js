@@ -258,6 +258,12 @@ export const GetMarketDataFromSources = async () => {
           reku: rekuUsd,
           pintu: pintuUsd,
 
+          // Raw values for DB storage (tokocrypto in USDT, rest in IDR)
+          tokocrypto_raw: tokocryptoBatch[coin] ?? null,
+          indodax_raw: indodaxBatch[coin] ?? null,
+          reku_raw: rekuBatch[coin] ?? null,
+          pintu_raw: pintuBatch[coin] ?? null,
+
           binanceChange24h: binanceData?.change24h ?? null,
           bybitChange24h: coincapData?.change24h ?? null,
           gateioChange24h: coingeckoData?.change24h ?? null,
@@ -269,8 +275,11 @@ export const GetMarketDataFromSources = async () => {
           bybitMarketCap: 0,
           gateioMarketCap: 0,
 
+          usdIdrRate: usdIdrRate,
+
           timestamp: new Date().toISOString(),
         };
+
       });
 
       const successfulBinanceFetches = _.keys(binanceBatch).length;

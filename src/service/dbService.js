@@ -24,6 +24,10 @@ export const InsertTick = async (tick) => {
       tick.binance_price ?? null,
       tick.bybit_price ?? null,
       tick.gateio_price ?? null,
+      tick.tokocrypto_price ?? null,
+      tick.indodax_price ?? null,
+      tick.reku_price ?? null,
+      tick.pintu_price ?? null,
       tick.best_buy_price,
       tick.best_buy_provider,
       tick.best_sell_price,
@@ -34,6 +38,27 @@ export const InsertTick = async (tick) => {
     ],
   });
 };
+
+/**
+ * Safe migration: add local exchange price columns to existing databases.
+ * SQLite does not support IF NOT EXISTS on ALTER TABLE, so we catch
+ * "duplicate column" errors silently.
+ */
+export const RunMigration = async () => {
+  for (const sql of QUERIES.MIGRATE_ADD_LOCAL_PRICES) {
+    try {
+      await client.execute(sql);
+      log.info(`Migration applied: ${sql.trim().substring(0, 60)}...`);
+    } catch (err) {
+      const msg = /** @type {any} */ (err).message ?? '';
+      // Ignore "duplicate column name" — means migration already ran
+      if (!msg.toLowerCase().includes('duplicate column')) {
+        log.warn(`Migration skipped (already applied or error): ${msg}`);
+      }
+    }
+  }
+};
+
 
 export const InsertRealtimeTick = async (symbol, price, timestamp) => {
   const sym = symbol.toLowerCase();
