@@ -1,6 +1,9 @@
 import { RunSpreadScan, GetCachedScan, GetOpportunitiesForCoin } from '../service/scannerService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
+import { Logger } from '../helper/logger.js';
 import _ from 'lodash';
+
+const log = Logger.with('ArbitrageController');
 
 // IP store for free matrix request rate-limiting
 const freeMatrixRequests = new Map();
@@ -84,6 +87,7 @@ export const ArbitrageController = {
 
       return BaseResponse(c, 'Arbitrage matrix retrieved successfully', 'success', result);
     } catch (err) {
+      log.error(`getMatrix error: ${err.message}`);
       return BaseResponse(c, 'Failed to compute arbitrage matrix', 'internalServerError');
     }
   },
@@ -156,6 +160,7 @@ export const ArbitrageController = {
 
       return BaseResponse(c, 'Top arbitrage opportunities retrieved', 'success', result);
     } catch (err) {
+      log.error(`getOpportunities error: ${err.message}`);
       return BaseResponse(c, 'Failed to retrieve opportunities', 'internalServerError');
     }
   },

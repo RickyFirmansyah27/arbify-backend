@@ -3,6 +3,9 @@ import { sign } from 'hono/jwt';
 import { JWT_SECRET, HASH_VERSION } from '../config/authConfig.js';
 import { CreateUser, GetUserByUsername, UpdateUserRole, UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick, UpdateUserOnboardingCompleted } from '../service/dbService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
+import { Logger } from '../helper/logger.js';
+
+const log = Logger.with('AuthController');
 
 /** Current PBKDF2 iterations (NIST SP 800-132 recommendation for sha512) */
 const PBKDF2_ITERATIONS_V2 = 310_000;
@@ -80,6 +83,7 @@ export const AuthController = {
 
       return BaseResponse(c, 'Registrasi berhasil. Silakan login.', 'success');
     } catch (err) {
+      log.error(`Register error for user attempt: ${err.message}`);
       return BaseResponse(c, 'Terjadi kesalahan saat registrasi.', 'internalServerError');
     }
   },
@@ -121,6 +125,7 @@ export const AuthController = {
 
       return BaseResponse(c, 'Login berhasil.', 'success', result);
     } catch (err) {
+      log.error(`Login error: ${err.message}`);
       return BaseResponse(c, 'Terjadi kesalahan saat login.', 'internalServerError');
     }
   },
@@ -176,6 +181,7 @@ export const AuthController = {
 
       return BaseResponse(c, `Berhasil mengubah peran ke ${role}.`, 'success', { role, api_key: apiKey });
     } catch (err) {
+      log.error(`Upgrade role error for user ${c.get('user')?.username}: ${err.message}`);
       return BaseResponse(c, 'Terjadi kesalahan saat mengubah peran.', 'internalServerError');
     }
   },

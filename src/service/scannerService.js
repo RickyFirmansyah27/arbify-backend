@@ -34,15 +34,19 @@ const NETWORK_FEE_USDT = 1.5;
 /** Exchanges denominated in IDR (Indonesian Rupiah) */
 const IDR_EXCHANGES = new Set(['tokocrypto', 'indodax', 'reku', 'pintu']);
 
-/** Affiliate referral links per exchange */
+/**
+ * Direct exchange registration links.
+ * NOTE: Affiliate ref codes belum terdaftar — link ini mengarah ke halaman daftar biasa.
+ * Update dengan ref code resmi setelah pendaftaran affiliate di masing-masing bursa.
+ */
 const AFFILIATE_LINKS = {
-  binance: 'https://accounts.binance.com/register?ref=QRYPTOID',
-  bybit: 'https://www.bybit.com/invite?ref=QRYPTOID',
-  gateio: 'https://www.gate.io/signup/QRYPTOID',
-  tokocrypto: 'https://www.tokocrypto.com/account/signup?ref=QRYPTOID',
-  indodax: 'https://indodax.com/ref/QRYPTO',
-  reku: 'https://reku.id/referral/QRYPTOID',
-  pintu: 'https://pintu.co.id/referral?ref=QRYPTOID',
+  binance: 'https://accounts.binance.com/register',
+  bybit: 'https://www.bybit.com/register',
+  gateio: 'https://www.gate.io/signup',
+  tokocrypto: 'https://www.tokocrypto.com/account/signup',
+  indodax: 'https://indodax.com',
+  reku: 'https://reku.id',
+  pintu: 'https://pintu.co.id',
 };
 
 // ─── In-Memory Cache ──────────────────────────────────────────────────────────
@@ -203,8 +207,14 @@ const calcPairProfit = (coin, buyExchange, buyPriceUSD, sellExchange, sellPriceU
   const sellFeeUSD = capitalUSD * sellFeePct;
   const totalFeeUSD = buyFeeUSD + sellFeeUSD;
 
-  // Tax: applied only when local IDR exchange is in route
-  const taxUSD = isLocalRoute ? capitalUSD * IDR_TAX_RATE * 2 : 0;
+  // Tax: PMK-68 charges are per-transaction at the IDR exchange side.
+  // If buying at IDR exchange: PPN 0.11% on buy side.
+  // If selling at IDR exchange: PPh 0.10% + PPN 0.11% on sell side.
+  // To avoid double-charging, apply IDR_TAX_RATE (0.21%) once per IDR side in the route.
+  const idrBuySide = IDR_EXCHANGES.has(buyExchange);
+  const idrSellSide = IDR_EXCHANGES.has(sellExchange);
+  const taxMultiplier = (idrBuySide ? 1 : 0) + (idrSellSide ? 1 : 0);
+  const taxUSD = capitalUSD * IDR_TAX_RATE * taxMultiplier;
 
   // Transfer fee (network or BI-FAST)
   const transferFeeUSD = isLocalRoute ? BIFAST_FEE_IDR / usdIdrRate : NETWORK_FEE_USDT;

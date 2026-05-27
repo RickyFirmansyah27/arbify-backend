@@ -2,7 +2,6 @@ import { binanceClient, bybitClient, gateioClient, withRetry } from '../config/a
 import { Logger } from '../helper/logger.js';
 import { coinConfig, COIN_KEYS } from '../config/coinConfig.js';
 import { InsertTick, InsertHistoricalKline, CountHistoricalKlines } from './dbService.js';
-import _ from 'lodash';
 
 const log = Logger.with('HistoricalSync');
 // coinConfig & COIN_KEYS imported from shared config/coinConfig.js
