@@ -26,8 +26,6 @@ if (binanceRaw.endsWith('/ticker/24hr')) {
 }
 const binanceBaseURL = binanceRaw || 'https://api.binance.com/api/v3';
 
-const coincapBaseURL = cleanEnvVar(process.env.COINCAP_BASE_URL || process.env.COINCAP_REST_URL || 'https://rest.coincap.io/v3');
-const coingeckoBaseURL = cleanEnvVar(process.env.COINGECKO_BASE_URL || process.env.COINGECKO_REST_URL || 'https://api.coingecko.com/api/v3');
 const bybitBaseURL = cleanEnvVar(process.env.BYBIT_BASE_URL || 'https://api.bybit.com/v5');
 const gateioBaseURL = cleanEnvVar(process.env.GATEIO_BASE_URL || 'https://api.gateio.ws/api/v4');
 const tokocryptoBaseURL = cleanEnvVar(process.env.TOKOCRYPTO_BASE_URL || 'https://api.tokocrypto.com/open/v1');
@@ -36,8 +34,6 @@ const exchangeRateBaseURL = cleanEnvVar(process.env.EXCHANGERATE_BASE_URL || 'ht
 const rekuBaseURL = cleanEnvVar(process.env.REKU_BASE_URL || 'https://api.reku.id/v2');
 const pintuBaseURL = cleanEnvVar(process.env.PINTU_BASE_URL || 'https://api.pintu.co.id/v2');
 
-const coincapApiKey = cleanEnvVar(process.env.COINCAP_API_KEY);
-const coingeckoApiKey = cleanEnvVar(process.env.COINGECKO_API_KEY);
 
 // ─── HTTP REST Clients ────────────────────────────────────────────────────────
 
@@ -95,22 +91,6 @@ export const pintuClient = createHttpClient(
   IDR_BROWSER_HEADERS
 );
 
-export const coincapClient = createHttpClient(
-  coincapBaseURL,
-  Number(process.env.COINCAP_TIMEOUT_MS) || 10000,
-  {
-    ...(coincapApiKey ? { Authorization: `Bearer ${coincapApiKey}` } : {}),
-    Origin: 'https://pro.coincap.io',
-    Referer: 'https://pro.coincap.io/',
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36 OPR/131.0.0.0'
-  }
-);
-
-export const coingeckoClient = createHttpClient(
-  coingeckoBaseURL,
-  Number(process.env.COINGECKO_TIMEOUT_MS) || 12000,
-  coingeckoApiKey ? { 'x-cg-demo-api-key': coingeckoApiKey } : {}
-);
 
 // ─── Generic Retry Mechanism ──────────────────────────────────────────────────
 

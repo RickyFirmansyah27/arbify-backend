@@ -44,19 +44,6 @@ export const DROP_AND_CREATE_TABLES = `
 
   CREATE INDEX IF NOT EXISTS idx_historical_klines_open_time
     ON historical_klines(open_time);
-
-  CREATE TABLE IF NOT EXISTS rules (
-    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id             INTEGER NOT NULL DEFAULT 1,
-    name                TEXT    NOT NULL,
-    symbol              TEXT    NOT NULL,
-    rule_type           TEXT    NOT NULL,
-    threshold           REAL    NOT NULL,
-    time_window_hours   INTEGER NOT NULL,
-    is_active           INTEGER NOT NULL DEFAULT 1,
-    created_at          TEXT    NOT NULL
-  );
-
   CREATE TABLE IF NOT EXISTS users (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     username            TEXT    UNIQUE NOT NULL,
@@ -110,7 +97,6 @@ export const MIGRATE_ADD_LOCAL_PRICES = [
   `ALTER TABLE price_ticks ADD COLUMN indodax_price REAL`,
   `ALTER TABLE price_ticks ADD COLUMN reku_price REAL`,
   `ALTER TABLE price_ticks ADD COLUMN pintu_price REAL`,
-  `ALTER TABLE rules ADD COLUMN user_id INTEGER DEFAULT 1`,
   `ALTER TABLE users ADD COLUMN onboarding_completed INTEGER DEFAULT 0`,
 ];
 
@@ -188,33 +174,6 @@ export const GET_TICKS_FOR_HEATMAP = `
   FROM price_ticks
   WHERE symbol = ? AND timestamp >= ?
   ORDER BY timestamp ASC
-`;
-
-export const INSERT_RULE = `
-  INSERT INTO rules (user_id, name, symbol, rule_type, threshold, time_window_hours, is_active, created_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-`;
-
-export const GET_ALL_RULES = `
-  SELECT * FROM rules ORDER BY id DESC
-`;
-
-export const GET_RULES_BY_USER = `
-  SELECT * FROM rules WHERE user_id = ? ORDER BY id DESC
-`;
-
-export const GET_RULE_BY_ID = `
-  SELECT * FROM rules WHERE id = ?
-`;
-
-export const UPDATE_RULE = `
-  UPDATE rules
-  SET name = ?, symbol = ?, rule_type = ?, threshold = ?, time_window_hours = ?, is_active = ?
-  WHERE id = ?
-`;
-
-export const DELETE_RULE = `
-  DELETE FROM rules WHERE id = ?
 `;
 
 export const INSERT_USER = `

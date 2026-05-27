@@ -2,7 +2,6 @@ import { Hono } from 'hono';
 import { marketRoute } from './marketRoute.js';
 import { trackerRoute } from './trackerRoute.js';
 import { streamRoute } from './streamRoute.js';
-import { ruleRoute } from './ruleRoute.js';
 import { arbitrageRoute } from './arbitrageRoute.js';
 import { authRoute } from './authRoute.js';
 import { paymentRoute } from './paymentRoute.js';
@@ -23,13 +22,11 @@ router.route('/payment', paymentRoute);
 router.route('/watchlist', watchlistRoute);
 router.route('/journal', journalRoute);
 
-// Apply optional auth for matrix scanner, opportunities, and rule gating
+// Apply optional auth for matrix scanner and opportunities gating
 router.use('/arbitrage/*', optionalAuth);
-router.use('/rules', optionalAuth);
-router.use('/rules/*', optionalAuth);
 
 router.route('/market', marketRoute);
 router.route('/tracker', trackerRoute);
 router.route('/stream', streamRoute);
-router.route('/rules', ruleRoute);
 router.route('/arbitrage', arbitrageRoute);
+

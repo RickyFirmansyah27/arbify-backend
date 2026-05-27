@@ -417,68 +417,6 @@ export const CountHistoricalKlines = async (symbol) => {
   return res.rows[0]?.count ?? 0;
 };
 
-export const CreateRule = async (userId, rule) => {
-  const created_at = new Date().toISOString();
-  return await client.execute({
-    sql: QUERIES.INSERT_RULE,
-    args: [
-      userId,
-      rule.name,
-      rule.symbol.toLowerCase(),
-      rule.rule_type,
-      Number(rule.threshold),
-      Number(rule.time_window_hours),
-      rule.is_active ?? 1,
-      created_at
-    ]
-  });
-};
-
-export const GetRules = async () => {
-  const res = await client.execute({
-    sql: QUERIES.GET_ALL_RULES
-  });
-  return res.rows;
-};
-
-export const GetRulesByUser = async (userId) => {
-  const res = await client.execute({
-    sql: QUERIES.GET_RULES_BY_USER,
-    args: [userId]
-  });
-  return res.rows;
-};
-
-export const GetRuleById = async (id) => {
-  const res = await client.execute({
-    sql: QUERIES.GET_RULE_BY_ID,
-    args: [id]
-  });
-  return res.rows[0] || null;
-};
-
-export const UpdateRule = async (id, updates) => {
-  return await client.execute({
-    sql: QUERIES.UPDATE_RULE,
-    args: [
-      updates.name,
-      updates.symbol.toLowerCase(),
-      updates.rule_type,
-      Number(updates.threshold),
-      Number(updates.time_window_hours),
-      updates.is_active ?? 1,
-      id
-    ]
-  });
-};
-
-export const DeleteRule = async (id) => {
-  return await client.execute({
-    sql: QUERIES.DELETE_RULE,
-    args: [id]
-  });
-};
-
 export const CreateUser = async (username, passwordHash, role = 'FREE') => {
   const created_at = new Date().toISOString();
   return await client.execute({
