@@ -90,10 +90,19 @@ const ledgerCleanupIntervalId = globalThis.setInterval(() => {
   });
 }, config.db.ledgerCleanupIntervalMs);
 
-// ─── Snapshot Scheduler: persist all 7-exchange prices every 5 minutes ────────
-// This fills price_ticks with real local exchange data so the history charts
-// show genuine fluctuations instead of the static multiplier flat line.
-const SNAPSHOT_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+// ─── Snapshot Scheduler: persist prices every 2 minutes for heatmap density ─
+// Covers only 20 primary coins to balance DB writes vs heatmap data quality.
+// 20 coins × 30 snapshots/hour = 600 writes/hour — well within Turso 10M/month.
+// At 2-min intervals: ~30 ticks per heatmap cell per week → meaningful visualization.
+const SNAPSHOT_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
+
+// 20 primary coins for heatmap — covers 95%+ of trading volume on IDR exchanges
+const SNAPSHOT_COINS = new Set([
+  'btcusdt', 'ethusdt', 'solusdt', 'xrpusdt', 'adausdt',
+  'dogeusdt', 'shibusdt', 'avaxusdt', 'dotusdt', 'linkusdt',
+  'trxusdt', 'ltcusdt', 'nearusdt', 'bchusdt', 'uniusdt',
+  'arbusdt', 'opusdt', 'wldusdt', 'suiusdt', 'bnbusdt'
+]);
 
 const runPriceSnapshot = async () => {
   try {
@@ -106,6 +115,9 @@ const runPriceSnapshot = async () => {
     let saved = 0;
 
     for (const [symbolKey, d] of entries) {
+      // Only snapshot the 20 primary coins for heatmap data density
+      if (!SNAPSHOT_COINS.has(symbolKey)) continue;
+
       const data = /** @type {any} */ (d);
       const binancePrice = data?.binance ?? null;
       if (!binancePrice) continue; // skip if no reference price
@@ -155,7 +167,7 @@ const runPriceSnapshot = async () => {
     }
 
     if (saved > 0) {
-      log.info(`Price snapshot saved: ${saved} symbols to price_ticks (all 7 exchanges)`);
+      log.info(`Price snapshot saved: ${saved} symbols to price_ticks (heatmap data)`);
     }
   } catch (err) {
     const e = /** @type {any} */ (err);
@@ -163,10 +175,10 @@ const runPriceSnapshot = async () => {
   }
 };
 
-// First snapshot after 30s (let price poller warm up), then every 5 minutes
+// First snapshot after 30s (let price poller warm up), then every 2 minutes
 globalThis.setTimeout(runPriceSnapshot, 30000);
 const snapshotIntervalId = globalThis.setInterval(runPriceSnapshot, SNAPSHOT_INTERVAL_MS);
-log.info(`Price snapshot scheduler started — saving every ${SNAPSHOT_INTERVAL_MS / 60000} minutes`);
+log.info(`Price snapshot scheduler started — saving every ${SNAPSHOT_INTERVAL_MS / 60000} minutes (20 primary coins)`);
 
 const historicalCleanupIntervalId = globalThis.setInterval(() => {
   DeleteOlderHistoricalKlines().catch((err) => {

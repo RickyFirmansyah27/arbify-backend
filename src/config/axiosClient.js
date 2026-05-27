@@ -56,29 +56,43 @@ export const gateioClient = createHttpClient(
   Number(process.env.GATEIO_TIMEOUT_MS) || 5000
 );
 
+// IDR exchange clients need higher timeouts & browser-like headers:
+// - Indonesian exchanges may have Cloudflare/rate limiting on non-browser requests
+// - Round-trip from US/EU servers to Indonesian APIs is often 3-8 seconds
+const IDR_BROWSER_HEADERS = {
+  'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
+  'Referer': 'https://www.google.com/',
+  'Cache-Control': 'no-cache',
+  'Pragma': 'no-cache',
+};
+
 export const tokocryptoClient = createHttpClient(
   tokocryptoBaseURL,
-  Number(process.env.TOKOCRYPTO_TIMEOUT_MS) || 5000
+  Number(process.env.TOKOCRYPTO_TIMEOUT_MS) || 8000,  // Increased from 5s
+  IDR_BROWSER_HEADERS
 );
 
 export const indodaxClient = createHttpClient(
   indodaxBaseURL,
-  Number(process.env.INDODAX_TIMEOUT_MS) || 5000
+  Number(process.env.INDODAX_TIMEOUT_MS) || 12000,  // Increased from 5s — Cloudflare adds latency
+  IDR_BROWSER_HEADERS
 );
 
 export const exchangeRateClient = createHttpClient(
   exchangeRateBaseURL,
-  Number(process.env.EXCHANGERATE_TIMEOUT_MS) || 5000
+  Number(process.env.EXCHANGERATE_TIMEOUT_MS) || 8000
 );
 
 export const rekuClient = createHttpClient(
   rekuBaseURL,
-  Number(process.env.REKU_TIMEOUT_MS) || 5000
+  Number(process.env.REKU_TIMEOUT_MS) || 8000,  // Increased from 5s
+  IDR_BROWSER_HEADERS
 );
 
 export const pintuClient = createHttpClient(
   pintuBaseURL,
-  Number(process.env.PINTU_TIMEOUT_MS) || 5000
+  Number(process.env.PINTU_TIMEOUT_MS) || 12000,  // Increased from 5s
+  IDR_BROWSER_HEADERS
 );
 
 export const coincapClient = createHttpClient(

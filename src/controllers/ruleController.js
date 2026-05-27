@@ -1,7 +1,7 @@
 import { CreateRule, GetRules, GetRulesByUser, GetRuleById, UpdateRule, DeleteRule } from '../service/dbService.js';
-import { RunBacktest } from '../service/ruleEngineService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../helper/logger.js';
+
 
 const log = Logger.with('RuleController');
 
@@ -134,54 +134,4 @@ export const RuleController = {
     }
   },
 
-  runBacktest: async (c) => {
-    try {
-      const user = c.get('user') || { id: null, role: 'FREE' };
-      const body = await c.req.json();
-      const { rule_id, from, to } = body;
-
-      if (!rule_id || !from || !to) {
-        return BaseResponse(c, 'Missing required fields in body (rule_id, from, to)', 'badRequest');
-      }
-
-      const rule = await GetRuleById(Number(rule_id));
-      if (!rule) {
-        return BaseResponse(c, `Rule with ID ${rule_id} not found`, 'notFound');
-      }
-
-      // Gating 1: Free tier coin limitations
-      const allowedFreeCoins = ['btc', 'eth', 'sol', 'btcusdt', 'ethusdt', 'solusdt'];
-      const userRole = user.role || 'FREE';
-      if (userRole === 'FREE' && !allowedFreeCoins.includes(rule.symbol.toLowerCase())) {
-        return BaseResponse(
-          c,
-          'Sebagai pengguna tier FREE, Anda hanya dapat melakukan backtest untuk koin BTC, ETH, dan SOL. Silakan tingkatkan akun Anda.',
-          'forbidden'
-        );
-      }
-
-      // Gating 2: Date range limitations based on tier (Free: 3 days, Starter: 7 days, Pro/Elite: 30 days)
-      const fromTime = new Date(from).getTime();
-      const toTime = new Date(to).getTime();
-      const diffDays = (toTime - fromTime) / (1000 * 60 * 60 * 24);
-
-      let maxDays = 3;
-      if (userRole === 'STARTER') maxDays = 7;
-      else if (userRole === 'PRO' || userRole === 'ELITE') maxDays = 30;
-
-      if (diffDays > maxDays) {
-        return BaseResponse(
-          c,
-          `Sebagai pengguna tier ${userRole}, Anda hanya dapat melakukan backtest maksimal ${maxDays} hari. Silakan tingkatkan akun Anda untuk rentang simulasi yang lebih luas.`,
-          'forbidden'
-        );
-      }
-
-      const result = await RunBacktest(rule, from, to);
-      return BaseResponse(c, 'Backtest executed successfully', 'success', result);
-    } catch (err) {
-      log.error(`Failed to run backtest: ${err.message}`);
-      return BaseResponse(c, err.message.includes('Unsupported rule type') ? 'badRequest' : 'internalServerError', null, null, err.message);
-    }
-  }
 };

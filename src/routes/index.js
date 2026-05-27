@@ -7,7 +7,6 @@ import { arbitrageRoute } from './arbitrageRoute.js';
 import { authRoute } from './authRoute.js';
 import { paymentRoute } from './paymentRoute.js';
 import { watchlistRoute } from './watchlistRoute.js';
-import { RuleController } from '../controllers/ruleController.js';
 
 import { rateLimiter } from '../middleware/rateLimiter.js';
 import { optionalAuth } from '../middleware/authMiddleware.js';
@@ -22,16 +21,13 @@ router.route('/auth', authRoute);
 router.route('/payment', paymentRoute);
 router.route('/watchlist', watchlistRoute);
 
-// Apply optional auth for matrix scanner, opportunities, and rule backtest gating
+// Apply optional auth for matrix scanner, opportunities, and rule gating
 router.use('/arbitrage/*', optionalAuth);
 router.use('/rules', optionalAuth);
 router.use('/rules/*', optionalAuth);
-router.use('/backtest', optionalAuth);
 
 router.route('/market', marketRoute);
 router.route('/tracker', trackerRoute);
 router.route('/stream', streamRoute);
 router.route('/rules', ruleRoute);
 router.route('/arbitrage', arbitrageRoute);
-router.post('/backtest', RuleController.runBacktest);
-
