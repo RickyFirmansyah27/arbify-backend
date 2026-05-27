@@ -117,7 +117,7 @@ export const SyncHistoricalData = async () => {
     const cfg = coinConfig[coin];
     log.info(`Syncing history for ${coin.toUpperCase()}...`);
 
-    const [binanceData, coincapData, coingeckoData] = await Promise.all([
+    const [binanceData, bybitData, gateioData] = await Promise.all([
       FetchBinanceHistory(cfg.binance, 48),
       FetchBybitHistory(cfg.bybit, 48),
       FetchGateioHistory(cfg.gateio, 48)
@@ -126,8 +126,8 @@ export const SyncHistoricalData = async () => {
      const merged = {};
     const sources = [
       { data: binanceData, name: 'binance' },
-      { data: coincapData, name: 'bybit' },
-      { data: coingeckoData, name: 'gateio' }
+      { data: bybitData, name: 'bybit' },
+      { data: gateioData, name: 'gateio' }
     ];
 
     sources.forEach(({ data, name }) => {
