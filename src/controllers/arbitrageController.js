@@ -4,7 +4,7 @@ import _ from 'lodash';
 
 // IP store for free matrix request rate-limiting
 const freeMatrixRequests = new Map();
-const FREE_COINS = new Set(['btc', 'eth', 'sol']);
+const FREE_COINS = new Set(['btc', 'eth', 'bnb']);
 
 export const ArbitrageController = {
 

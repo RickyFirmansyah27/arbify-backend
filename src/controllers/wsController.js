@@ -4,7 +4,7 @@ import { Logger } from '../helper/logger.js';
 const log = Logger.with('StreamController');
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || '*';
 
-const VALID_SYMBOLS = new Set(['btcusdt', 'ethusdt', 'solusdt']);
+const VALID_SYMBOLS = new Set(['btcusdt', 'ethusdt', 'bnbusdt', 'solusdt']);
 
 export const StreamController = {
   streamTicks: (c) => {

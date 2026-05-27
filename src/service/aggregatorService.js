@@ -27,6 +27,7 @@ const log = Logger.with('Aggregator');
 const coinConfig = {
   btc:   { binance: 'BTCUSDT',   bybit: 'BTCUSDT',   gateio: 'BTC_USDT'   },
   eth:   { binance: 'ETHUSDT',   bybit: 'ETHUSDT',   gateio: 'ETH_USDT'   },
+  bnb:   { binance: 'BNBUSDT',   bybit: 'BNBUSDT',   gateio: 'BNB_USDT'   },
   sol:   { binance: 'SOLUSDT',   bybit: 'SOLUSDT',   gateio: 'SOL_USDT'   },
   xrp:   { binance: 'XRPUSDT',   bybit: 'XRPUSDT',   gateio: 'XRP_USDT'   },
   ada:   { binance: 'ADAUSDT',   bybit: 'ADAUSDT',   gateio: 'ADA_USDT'   },

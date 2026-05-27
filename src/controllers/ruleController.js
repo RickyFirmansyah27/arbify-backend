@@ -44,13 +44,13 @@ export const RuleController = {
         return BaseResponse(c, 'Missing required fields (name, symbol, rule_type, threshold, time_window_hours)', 'badRequest');
       }
 
-      // Gating: Free tier users can only create rules for BTC, ETH, SOL
-      const allowedFreeCoins = ['btc', 'eth', 'sol', 'btcusdt', 'ethusdt', 'solusdt'];
+      // Gating: Free tier users can only create rules for BTC, ETH, BNB
+      const allowedFreeCoins = ['btc', 'eth', 'bnb', 'btcusdt', 'ethusdt', 'bnbusdt'];
       const userRole = user ? user.role : 'FREE';
       if (userRole === 'FREE' && !allowedFreeCoins.includes(body.symbol.toLowerCase())) {
         return BaseResponse(
           c,
-          'Sebagai pengguna tier FREE, Anda hanya dapat membuat alert untuk koin BTC, ETH, dan SOL. Silakan tingkatkan akun Anda.',
+          'Sebagai pengguna tier FREE, Anda hanya dapat membuat alert untuk koin BTC, ETH, dan BNB. Silakan tingkatkan akun Anda.',
           'forbidden'
         );
       }
