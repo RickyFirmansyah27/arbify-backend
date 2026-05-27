@@ -78,16 +78,6 @@ export const RunMigration = async () => {
     }
   }
 
-  // Clean up any rules with NULL user_id by updating them to 1
-  try {
-    const res = await client.execute('UPDATE rules SET user_id = 1 WHERE user_id IS NULL');
-    if (res.rowsAffected > 0) {
-      log.info(`Migration: Cleaned up ${res.rowsAffected} rules with NULL user_id to 1.`);
-    }
-  } catch (err) {
-    log.warn(`Migration user_id clean up skipped: ${err.message}`);
-  }
-
   // Create user_watchlist table if not exists
   try {
     await client.execute(`
