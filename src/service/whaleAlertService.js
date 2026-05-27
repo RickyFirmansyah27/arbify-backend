@@ -1,12 +1,10 @@
 import axios from 'axios';
 import { Logger } from '../helper/logger.js';
-import { InsertWhaleAlert, GetUsersForAlerts, CheckWhaleAlertExists, DeleteOldWhaleAlerts } from './dbService.js';
-import { TriggerAlert } from './telegramService.js';
 
 const log = Logger.with('WhaleAlertService');
 
 // Parse the special CSV alert format from whale-alert.io/data.json
-const parseWhaleAlertString = (str) => {
+export const parseWhaleAlertString = (str) => {
   const cleanStr = str.replace(/\\"/g, '"');
   const match = cleanStr.match(/^(\d+),([^,]*),"([^"]+)","([^"]+)","([^"]+)",(https?:\/\/\S+)$/);
   if (match) {
@@ -35,15 +33,29 @@ const parseWhaleAlertString = (str) => {
   return null;
 };
 
-// Fetch and process whale alerts from whale-alert.io endpoint
-export const FetchWhaleAlerts = async () => {
+/**
+ * Fetch Whale Alerts live from whale-alert.io using browser-like headers
+ * matching the user's successful Postman/browser request.
+ * @returns {Promise<Array>} List of parsed whale alerts
+ */
+export const FetchWhaleAlertsLive = async () => {
+  const url = 'https://whale-alert.io/data.json?alerts=9&prices=BTC&hodl=bitcoin%2CBTC&potential_profit=bitcoin%2CBTC&average_buy_price=bitcoin%2CBTC&realized_profit=bitcoin%2CBTC&volume=bitcoin%2CBTC&news=true';
+  
   try {
-    const url = 'https://whale-alert.io/data.json?alerts=9&prices=BTC';
     const response = await axios.get(url, {
       headers: {
-        'Accept': '*/*',
-        'Referer': 'https://whale-alert.io/',
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36'
+        'accept': '*/*',
+        'accept-language': 'en-US,en;q=0.9,id;q=0.8,ar;q=0.7,zh-CN;q=0.6,zh;q=0.5,hi;q=0.4',
+        'cookie': '_csrf=MTc3OTg4MTY1NHxJbU5tVEVoUlMwaHVVR1JhYUhGelRIQlNaVFJCZHpCRmFESmFTWEJHYUdReEwzQm1ZVlpSZGtwU05FRTlJZ289fM-vDLnHy6xkRuJhik9f3Hz73o_S3dJIc0QGxYb0DyIW',
+        'referer': 'https://whale-alert.io/',
+        'sec-ch-ua': '"Opera GX";v="131", "Not.A/Brand";v="8", "Chromium";v="147"',
+        'sec-ch-ua-mobile': '?0',
+        'sec-ch-ua-platform': '"Windows"',
+        'sec-fetch-dest': 'empty',
+        'sec-fetch-mode': 'cors',
+        'sec-fetch-site': 'same-origin',
+        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/147.0.0.0 Safari/537.36 OPR/131.0.0.0',
+        'x-requested-with': 'XMLHttpRequest'
       },
       timeout: 10000
     });
@@ -51,64 +63,24 @@ export const FetchWhaleAlerts = async () => {
     const alerts = response.data?.alerts;
     if (!Array.isArray(alerts)) {
       log.debug('No alerts array returned in whale-alert response.');
-      return;
+      return [];
     }
 
-    let insertedCount = 0;
-    const premiumUsers = await GetUsersForAlerts();
-
+    const parsedAlerts = [];
     for (const alertStr of alerts) {
       const parsed = parseWhaleAlertString(alertStr);
-      if (!parsed) continue;
-
-      // Check if it already exists in our database
-      const exists = await CheckWhaleAlertExists(parsed.transaction_url, parsed.timestamp, parsed.amount_usd);
-      if (!exists) {
-        // Insert into database
-        await InsertWhaleAlert(parsed);
-        insertedCount++;
-
-        // Trigger telegram notifications for premium users (PRO/ELITE)
-        if (premiumUsers.length > 0) {
-          const alertMsg = `🐳 <b>WHALE ALERT DETECTED</b> 🐳\n\n` +
-                           `💰 Jumlah Koin: <b>${parsed.amount_coin}</b>\n` +
-                           `💵 Nilai USD: <b>${parsed.amount_usd}</b>\n` +
-                           `🔄 Aliran: <b>${parsed.description.trim()}</b>\n\n` +
-                           `🔗 <a href="${parsed.transaction_url}">Detail Transaksi (Blockchain)</a>`;
-
-          for (const user of premiumUsers) {
-            await TriggerAlert(user.id, alertMsg);
-          }
-        }
+      if (parsed) {
+        parsedAlerts.push({
+          // Generate a deterministic and unique id based on timestamp + amount_usd
+          id: 'whale_' + parsed.timestamp + '_' + parsed.amount_usd.replace(/[^a-zA-Z0-9]/g, ''),
+          ...parsed
+        });
       }
     }
 
-    if (insertedCount > 0) {
-      log.info(`Fetched ${alerts.length} whale alerts, saved ${insertedCount} new alerts to database.`);
-    }
-
-    // Cleanup old alerts (> 7 days) to limit database growth
-    await DeleteOldWhaleAlerts(7 * 24 * 60 * 60);
-
+    return parsedAlerts;
   } catch (err) {
-    log.error(`Failed to fetch whale alerts: ${err.message}`);
-  }
-};
-
-let whalePollerInterval = null;
-
-export const StartWhaleAlertPoller = () => {
-  log.info('Starting Whale Alert Poller (interval: 2m)...');
-  
-  // Run once immediately, then every 2 minutes
-  FetchWhaleAlerts();
-  whalePollerInterval = setInterval(FetchWhaleAlerts, 2 * 60 * 1000);
-};
-
-export const StopWhaleAlertPoller = () => {
-  if (whalePollerInterval) {
-    clearInterval(whalePollerInterval);
-    whalePollerInterval = null;
-    log.info('Whale Alert Poller stopped.');
+    log.error(`Failed to fetch whale alerts live: ${err.message}`);
+    throw err;
   }
 };

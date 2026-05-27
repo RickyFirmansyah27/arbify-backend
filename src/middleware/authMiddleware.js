@@ -38,12 +38,15 @@ export const requireAuth = async (c, next) => {
  */
 export const optionalAuth = async (c, next) => {
   const authHeader = c.req.header('Authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  const token = (authHeader && authHeader.startsWith('Bearer '))
+    ? authHeader.substring(7)
+    : c.req.query('token');
+
+  if (!token) {
     c.set('user', { id: null, username: 'guest', role: 'FREE' });
     return await next();
   }
 
-  const token = authHeader.substring(7);
   try {
     const payload = await verify(token, JWT_SECRET, 'HS256');
     if (payload && payload.id) {

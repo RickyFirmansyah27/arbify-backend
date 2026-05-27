@@ -13,7 +13,6 @@ import { InitBybitWebSocket, CloseBybitWebSocket } from './service/bybitService.
 import { SyncHistoricalData, SyncHistoricalKlines } from './service/historicalService.js';
 import { StartSpreadScanner } from './service/scannerService.js';
 import { StartTelegramBotPoller, StopTelegramBotPoller } from './service/telegramService.js';
-import { StartWhaleAlertPoller, StopWhaleAlertPoller } from './service/whaleAlertService.js';
 import { InitLiquidationWebSocket, CloseLiquidationWebSocket } from './service/liquidationService.js';
 import { config } from "./config/globalConfig.js";
 
@@ -63,7 +62,6 @@ StartPricePoller();
 InitBinanceWebSocket();
 InitBybitWebSocket();
 StartTelegramBotPoller();
-StartWhaleAlertPoller();
 InitLiquidationWebSocket();
 
 // Start the spread matrix scanner (reads from memory — no HTTP cost)
@@ -200,7 +198,6 @@ const shutdown = (signal) => {
   CloseBinanceWebSocket();
   CloseBybitWebSocket();
   StopTelegramBotPoller();
-  StopWhaleAlertPoller();
   CloseLiquidationWebSocket();
   process.exit(0);
 };

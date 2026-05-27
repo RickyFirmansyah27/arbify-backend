@@ -1,5 +1,6 @@
 import { GetMarketDataFromSources, CheckIntegrationsHealth, GetCachedUSDIDR } from '../service/aggregatorService.js';
-import { QueryLeaderboardRoutes, QueryLeaderboardCoins, GetBestTimeAnalytics, GetLatestWhaleAlerts } from '../service/dbService.js';
+import { QueryLeaderboardRoutes, QueryLeaderboardCoins, GetBestTimeAnalytics } from '../service/dbService.js';
+import { FetchWhaleAlertsLive } from '../service/whaleAlertService.js';
 import { WITHDRAWAL_FEES } from '../config/feeConfig.js';
 import { GetFundingRates } from '../service/fundingService.js';
 import { GetLatestLiquidations } from '../service/liquidationService.js';
@@ -152,7 +153,7 @@ export const MarketController = {
       const user = c.get('user');
       const userRole = user ? user.role : 'FREE';
 
-      let alerts = await GetLatestWhaleAlerts(30);
+      let alerts = await FetchWhaleAlertsLive();
 
       // Free user gating: 10-minute delay check
       if (userRole === 'FREE' && user?.username !== 'owner') {

@@ -1,4 +1,5 @@
 import { SubscribeToTicks, UnsubscribeFromTicks } from '../service/binanceService.js';
+import { FetchWhaleAlertsLive } from '../service/whaleAlertService.js';
 import { Logger } from '../helper/logger.js';
 
 const log = Logger.with('StreamController');
@@ -65,4 +66,137 @@ export const StreamController = {
       }
     );
   },
+
+  streamWhaleAlerts: (c) => {
+    const user = c.get('user');
+    const userRole = user ? user.role : 'FREE';
+    const isOwner = user?.username === 'owner';
+    const effectiveRole = isOwner ? 'ELITE' : userRole;
+
+    log.info(`SSE client connected for Whale Alerts. Role: ${effectiveRole}`);
+
+    return new Response(
+      new ReadableStream({
+        async start(controller) {
+          const encode = (data) => new TextEncoder().encode(data);
+          const activeTimeouts = new Set();
+          const sentAlertIds = new Set();
+
+          // Send initial connection confirmation
+          controller.enqueue(encode(`data: ${JSON.stringify({ type: 'connected', role: effectiveRole })}\n\n`));
+
+          // Helper to process and stream alerts
+          const processAndStreamAlerts = (alerts, isInitial = false) => {
+            const nowSeconds = Math.floor(Date.now() / 1000);
+
+            for (const alert of alerts) {
+              // Avoid sending duplicates
+              if (sentAlertIds.has(alert.id)) continue;
+
+              if (effectiveRole === 'FREE') {
+                const timeDiff = nowSeconds - alert.timestamp;
+                const tenMinutesInSeconds = 10 * 60;
+
+                if (timeDiff >= tenMinutesInSeconds) {
+                  // Already older than 10 minutes, send immediately
+                  controller.enqueue(encode(`data: ${JSON.stringify({ type: isInitial ? 'initial_item' : 'alert', alert })}\n\n`));
+                  sentAlertIds.add(alert.id);
+                } else if (!isInitial) {
+                  // Real-time alert, schedule it to send when it reaches 10 minutes of age
+                  const delayMs = (tenMinutesInSeconds - timeDiff) * 1000;
+                  
+                  const timeoutId = setTimeout(() => {
+                    activeTimeouts.delete(timeoutId);
+                    try {
+                      controller.enqueue(encode(`data: ${JSON.stringify({ type: 'alert', alert })}\n\n`));
+                      sentAlertIds.add(alert.id);
+                    } catch (e) {
+                      // Connection closed
+                    }
+                  }, delayMs);
+
+                  activeTimeouts.add(timeoutId);
+                }
+              } else {
+                // Premium tiers: send immediately
+                controller.enqueue(encode(`data: ${JSON.stringify({ type: isInitial ? 'initial_item' : 'alert', alert })}\n\n`));
+                sentAlertIds.add(alert.id);
+              }
+            }
+          };
+
+          // 1. Fetch initial alerts live on connection
+          try {
+            const initialAlerts = await FetchWhaleAlertsLive();
+            
+            // To ensure compatibility with frontend array parsing, we gather all immediately deliverable alerts
+            const initialDeliverables = [];
+            const nowSeconds = Math.floor(Date.now() / 1000);
+            
+            for (const alert of initialAlerts) {
+              if (effectiveRole === 'FREE') {
+                if (nowSeconds - alert.timestamp >= 10 * 60) {
+                  initialDeliverables.push(alert);
+                  sentAlertIds.add(alert.id);
+                }
+              } else {
+                initialDeliverables.push(alert);
+                sentAlertIds.add(alert.id);
+              }
+            }
+            
+            controller.enqueue(encode(`data: ${JSON.stringify({ type: 'initial', alerts: initialDeliverables })}\n\n`));
+          } catch (fetchErr) {
+            log.error(`Failed to fetch initial whale alerts live for SSE stream: ${fetchErr.message}`);
+            controller.enqueue(encode(`data: ${JSON.stringify({ type: 'initial', alerts: [] })}\n\n`));
+          }
+
+          // 2. Poll the API every 60 seconds as long as client is connected
+          const pollInterval = setInterval(async () => {
+            try {
+              log.debug('Polling live whale alerts for connected SSE client...');
+              const currentAlerts = await FetchWhaleAlertsLive();
+              // Process alerts (reversing so oldest are processed first for proper scheduling order)
+              processAndStreamAlerts([...currentAlerts].reverse(), false);
+            } catch (err) {
+              log.debug(`SSE live poll error: ${err.message}`);
+            }
+          }, 60000);
+
+          // Heartbeat to keep connection alive
+          const heartbeat = setInterval(() => {
+            try {
+              controller.enqueue(encode(`: heartbeat\n\n`));
+            } catch {
+              clearInterval(heartbeat);
+              clearInterval(pollInterval);
+            }
+          }, 15000);
+
+          c.req.raw.signal?.addEventListener('abort', () => {
+            log.info(`SSE client disconnected from Whale Alerts`);
+            clearInterval(pollInterval);
+            clearInterval(heartbeat);
+            // Cancel all pending delayed timeouts for this client
+            for (const timeoutId of activeTimeouts) {
+              clearTimeout(timeoutId);
+            }
+            activeTimeouts.clear();
+          });
+        },
+      }),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+          'Connection': 'keep-alive',
+          'X-Accel-Buffering': 'no',
+          'Access-Control-Allow-Origin': ALLOW_ORIGIN,
+          'Access-Control-Allow-Methods': 'GET, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        },
+      }
+    );
+  }
 };

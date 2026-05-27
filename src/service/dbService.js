@@ -658,7 +658,7 @@ export const CheckWhaleAlertExists = async (transactionUrl, timestamp, amountUsd
 };
 
 export const DeleteOldWhaleAlerts = async (retentionSeconds = 604800) => { // default 7 days retention
-  const cutoff = Math.floor(Date.now() - retentionSeconds * 1000);
+  const cutoff = Math.floor(Date.now() / 1000) - retentionSeconds;
   return await client.execute({
     sql: QUERIES.DELETE_OLD_WHALE_ALERTS,
     args: [cutoff]
