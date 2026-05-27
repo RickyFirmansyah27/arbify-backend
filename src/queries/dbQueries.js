@@ -75,6 +75,19 @@ export const DROP_AND_CREATE_TABLES = `
     coin                TEXT    NOT NULL,
     clicked_at          TEXT    NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS trade_journal (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id             INTEGER NOT NULL,
+    coin                TEXT    NOT NULL,
+    buy_exchange        TEXT    NOT NULL,
+    sell_exchange       TEXT    NOT NULL,
+    capital_idr         REAL    NOT NULL,
+    actual_profit_idr   REAL    NOT NULL,
+    executed_at         TEXT    NOT NULL,
+    notes               TEXT,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
 `;
 
 // Safe migration: add local exchange columns and user columns to existing databases.
@@ -263,4 +276,39 @@ export const GET_LEADERBOARD_COINS = `
   GROUP BY symbol
   ORDER BY frequency DESC
   LIMIT 3
+`;
+
+export const GET_BEST_TIME_ANALYTICS = `
+  SELECT 
+    CAST(strftime('%H', timestamp) AS INTEGER) AS hour,
+    CAST(strftime('%w', timestamp) AS INTEGER) AS day_of_week,
+    AVG(spread_percentage) AS avg_spread,
+    COUNT(*) AS count
+  FROM price_ticks
+  WHERE symbol = ? AND timestamp >= ?
+  GROUP BY hour, day_of_week
+  ORDER BY day_of_week ASC, hour ASC
+`;
+
+export const INSERT_TRADE_JOURNAL = `
+  INSERT INTO trade_journal (user_id, coin, buy_exchange, sell_exchange, capital_idr, actual_profit_idr, executed_at, notes)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+`;
+
+export const GET_TRADE_JOURNAL_BY_USER = `
+  SELECT * FROM trade_journal WHERE user_id = ? ORDER BY executed_at DESC
+`;
+
+export const DELETE_TRADE_JOURNAL = `
+  DELETE FROM trade_journal WHERE id = ? AND user_id = ?
+`;
+
+export const GET_TRADE_JOURNAL_STATS = `
+  SELECT 
+    COUNT(*) as total_trades,
+    COALESCE(SUM(capital_idr), 0) as total_capital,
+    COALESCE(SUM(actual_profit_idr), 0) as total_profit,
+    COALESCE(AVG(actual_profit_idr), 0) as avg_profit
+  FROM trade_journal
+  WHERE user_id = ?
 `;

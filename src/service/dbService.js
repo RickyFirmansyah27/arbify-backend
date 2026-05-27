@@ -94,6 +94,27 @@ export const RunMigration = async () => {
   } catch (err) {
     log.warn(`Migration user_watchlist failed: ${err.message}`);
   }
+
+  // Create trade_journal table if not exists
+  try {
+    await client.execute(`
+      CREATE TABLE IF NOT EXISTS trade_journal (
+        id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id             INTEGER NOT NULL,
+        coin                TEXT    NOT NULL,
+        buy_exchange        TEXT    NOT NULL,
+        sell_exchange       TEXT    NOT NULL,
+        capital_idr         REAL    NOT NULL,
+        actual_profit_idr   REAL    NOT NULL,
+        executed_at         TEXT    NOT NULL,
+        notes               TEXT,
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+    log.info('Migration: trade_journal table verified/created.');
+  } catch (err) {
+    log.warn(`Migration trade_journal failed: ${err.message}`);
+  }
 };
 
 
@@ -339,6 +360,16 @@ export const GetTicksForHeatmap = async (symbol, lookbackDays) => {
   return res.rows;
 };
 
+export const GetBestTimeAnalytics = async (symbol, lookbackDays = 7) => {
+  const sym = normalizeSymbol(symbol);
+  const cutoff = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000).toISOString();
+  const res = await client.execute({
+    sql: QUERIES.GET_BEST_TIME_ANALYTICS,
+    args: [sym, cutoff]
+  });
+  return res.rows;
+};
+
 export const QueryLeaderboardRoutes = async (lookbackHours = 24) => {
   const cutoff = new Date(Date.now() - lookbackHours * 60 * 60 * 1000).toISOString();
   const res = await client.execute({
@@ -524,6 +555,54 @@ export const UpdateWatchlistThreshold = async (userId, coin, threshold) => {
     sql: QUERIES.UPDATE_WATCHLIST_THRESHOLD,
     args: [threshold, userId, coin.toLowerCase()]
   });
+};
+
+export const AddTradeJournalEntry = async (userId, data) => {
+  const executedAt = data.executed_at || new Date().toISOString();
+  return await client.execute({
+    sql: QUERIES.INSERT_TRADE_JOURNAL,
+    args: [
+      userId,
+      data.coin.toLowerCase(),
+      data.buy_exchange,
+      data.sell_exchange,
+      Number(data.capital_idr),
+      Number(data.actual_profit_idr),
+      executedAt,
+      data.notes ?? null
+    ]
+  });
+};
+
+export const GetTradeJournalEntries = async (userId) => {
+  const res = await client.execute({
+    sql: QUERIES.GET_TRADE_JOURNAL_BY_USER,
+    args: [userId]
+  });
+  return res.rows;
+};
+
+export const DeleteTradeJournalEntry = async (id, userId) => {
+  return await client.execute({
+    sql: QUERIES.DELETE_TRADE_JOURNAL,
+    args: [id, userId]
+  });
+};
+
+export const GetTradeJournalStats = async (userId) => {
+  const res = await client.execute({
+    sql: QUERIES.GET_TRADE_JOURNAL_STATS,
+    args: [userId]
+  });
+  return res.rows[0] || { total_trades: 0, total_capital: 0, total_profit: 0, avg_profit: 0 };
+};
+
+export const GetActiveRulesCountByUser = async (userId) => {
+  const res = await client.execute({
+    sql: 'SELECT COUNT(*) AS active_count FROM rules WHERE user_id = ? AND is_active = 1',
+    args: [userId]
+  });
+  return Number(res.rows[0]?.active_count ?? 0);
 };
 
 export const checkDbHealth = async () => {

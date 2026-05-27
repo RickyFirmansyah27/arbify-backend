@@ -7,6 +7,7 @@ import { arbitrageRoute } from './arbitrageRoute.js';
 import { authRoute } from './authRoute.js';
 import { paymentRoute } from './paymentRoute.js';
 import { watchlistRoute } from './watchlistRoute.js';
+import { journalRoute } from './journalRoute.js';
 
 import { rateLimiter } from '../middleware/rateLimiter.js';
 import { optionalAuth } from '../middleware/authMiddleware.js';
@@ -20,6 +21,7 @@ router.use('*', rateLimiter());
 router.route('/auth', authRoute);
 router.route('/payment', paymentRoute);
 router.route('/watchlist', watchlistRoute);
+router.route('/journal', journalRoute);
 
 // Apply optional auth for matrix scanner, opportunities, and rule gating
 router.use('/arbitrage/*', optionalAuth);

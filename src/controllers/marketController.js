@@ -1,5 +1,6 @@
 import { GetMarketDataFromSources, CheckIntegrationsHealth, GetCachedUSDIDR } from '../service/aggregatorService.js';
-import { QueryLeaderboardRoutes, QueryLeaderboardCoins } from '../service/dbService.js';
+import { QueryLeaderboardRoutes, QueryLeaderboardCoins, GetBestTimeAnalytics } from '../service/dbService.js';
+import { WITHDRAWAL_FEES } from '../config/feeConfig.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../helper/logger.js';
 
@@ -68,6 +69,80 @@ export const MarketController = {
   getExchangeRate: (c) => {
     const rate = GetCachedUSDIDR();
     return BaseResponse(c, 'USD/IDR rate retrieved from backend cache', 'success', { usdIdrRate: rate });
+  },
+
+  getBestTimeAnalytics: async (c) => {
+    try {
+      const symbol = c.req.query('symbol') || 'BTCUSDT';
+      const lookbackDays = Number(c.req.query('lookbackDays')) || 7;
+      const data = await GetBestTimeAnalytics(symbol, lookbackDays);
+      return BaseResponse(c, 'Successfully retrieved best time to trade analytics', 'success', data);
+    } catch (err) {
+      log.error(`Best time analytics fetch failed: ${err.message}`);
+      return BaseResponse(c, `Failed to fetch best time analytics: ${err.message}`, 'internalServerError');
+    }
+  },
+
+  getWithdrawalFees: (c) => {
+    return BaseResponse(c, 'Successfully retrieved withdrawal fees data', 'success', WITHDRAWAL_FEES);
+  },
+
+  getCapitalAllocation: async (c) => {
+    try {
+      const user = c.get('user');
+      // Hanya untuk PRO+ (PRO atau ELITE)
+      if (!user || user.role === 'FREE' || user.role === 'STARTER') {
+        return BaseResponse(c, 'Gagal menghitung alokasi modal. Fitur ini hanya tersedia untuk pengguna tier PRO ke atas.', 'forbidden');
+      }
+
+      const capitalIdr = Number(c.req.query('capital')) || 10000000; // default 10jt IDR
+
+      // Ambil data leaderboard 24 jam terakhir
+      const now = Date.now();
+      if (!leaderboardCache || now - leaderboardLastFetch > LEADERBOARD_TTL_MS) {
+        await refreshLeaderboardCache();
+      }
+
+      const routes = leaderboardCache.routes;
+      if (!routes || routes.length === 0) {
+        // Fallback jika database stats masih kosong/baru
+        const fallbackAllocation = [
+          { exchange: 'Indodax', percentage: 40, amount: capitalIdr * 0.4 },
+          { exchange: 'Reku', percentage: 30, amount: capitalIdr * 0.3 },
+          { exchange: 'Binance', percentage: 20, amount: capitalIdr * 0.2 },
+          { exchange: 'Pintu', percentage: 10, amount: capitalIdr * 0.1 }
+        ];
+        return BaseResponse(c, 'Rekomendasi alokasi modal (default fallback)', 'success', fallbackAllocation);
+      }
+
+      const exchangeCounts = {};
+      let totalScore = 0;
+
+      routes.forEach(route => {
+        const buyEx = route.buyExchange.toLowerCase();
+        const sellEx = route.sellExchange.toLowerCase();
+        const weight = route.frequency;
+
+        exchangeCounts[buyEx] = (exchangeCounts[buyEx] || 0) + weight;
+        exchangeCounts[sellEx] = (exchangeCounts[sellEx] || 0) + weight;
+        totalScore += weight * 2;
+      });
+
+      const allocation = Object.entries(exchangeCounts).map(([exchange, score]) => {
+        const percentage = parseFloat(((score / totalScore) * 100).toFixed(2));
+        const amount = parseFloat(((score / totalScore) * capitalIdr).toFixed(2));
+        return {
+          exchange: exchange.charAt(0).toUpperCase() + exchange.slice(1),
+          percentage,
+          amount
+        };
+      }).sort((a, b) => b.percentage - a.percentage);
+
+      return BaseResponse(c, 'Berhasil menghitung rekomendasi alokasi modal.', 'success', allocation);
+    } catch (err) {
+      log.error(`Capital allocation calculation failed: ${err.message}`);
+      return BaseResponse(c, `Gagal menghitung alokasi modal: ${err.message}`, 'internalServerError');
+    }
   }
 };
 

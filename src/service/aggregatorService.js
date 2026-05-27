@@ -144,9 +144,13 @@ const FetchBybitBatch = async () => {
 
 let latestMarketData = null;
 let latestHealthStatus = {
-  binance: 'UP',
-  bybit: 'UP',
-  gateio: 'UP',
+  binance: { status: 'UP', latency: 0 },
+  bybit: { status: 'UP', latency: 0 },
+  gateio: { status: 'UP', latency: 0 },
+  tokocrypto: { status: 'UP', latency: 0 },
+  indodax: { status: 'UP', latency: 0 },
+  reku: { status: 'UP', latency: 0 },
+  pintu: { status: 'UP', latency: 0 },
   status: 'UP'
 };
 let activeMarketDataPromise = null;
@@ -154,6 +158,7 @@ let activeMarketDataPromise = null;
 const COOLDOWN_DURATION_MS = 5 * 60 * 1000; // 5 minutes
 const apiFailures = {};
 const apiCooldowns = {};
+const apiLatencies = {};
 
 /**
  * Executes a fetch function with circuit breaker protection.
@@ -167,14 +172,17 @@ const withCircuitBreaker = async (source, fetchFn) => {
 
   if (Date.now() < apiCooldowns[source]) {
     log.info(`Exchange ${source} API is in cooldown state. Skipping network fetch.`);
+    apiLatencies[source] = -1;
     return {};
   }
 
+  const start = Date.now();
   try {
     const data = await fetchFn();
     const hasKeys = data && Object.keys(data).length > 0;
     if (hasKeys) {
       apiFailures[source] = 0;
+      apiLatencies[source] = Date.now() - start;
       return data;
     } else {
       throw new Error(`Empty batch data received from ${source}`);
@@ -182,6 +190,7 @@ const withCircuitBreaker = async (source, fetchFn) => {
   } catch (error) {
     const err = /** @type {any} */ (error);
     apiFailures[source]++;
+    apiLatencies[source] = -1;
     log.warn(`Circuit breaker warning: ${source} fetch failed (${apiFailures[source]}/3) | ${err.message}`);
     if (apiFailures[source] >= 3) {
       apiCooldowns[source] = Date.now() + COOLDOWN_DURATION_MS;
@@ -284,27 +293,49 @@ export const GetMarketDataFromSources = async () => {
       const successfulBinanceFetches = _.keys(binanceBatch).length;
       const successfulBybitFetches   = _.keys(bybitBatch).length;
       const successfulGateioFetches  = _.keys(gateioBatch).length;
+      const successfulTokocryptoFetches = _.keys(tokocryptoBatch).length;
+      const successfulIndodaxFetches = _.keys(indodaxBatch).length;
+      const successfulRekuFetches = _.keys(rekuBatch).length;
+      const successfulPintuFetches = _.keys(pintuBatch).length;
 
       const binanceStatus = successfulBinanceFetches > 0 ? 'UP' : 'DOWN';
       const bybitStatus   = successfulBybitFetches   > 0 ? 'UP' : 'DOWN';
       const gateioStatus  = successfulGateioFetches  > 0 ? 'UP' : 'DOWN';
+      const tokocryptoStatus = successfulTokocryptoFetches > 0 ? 'UP' : 'DOWN';
+      const indodaxStatus = successfulIndodaxFetches > 0 ? 'UP' : 'DOWN';
+      const rekuStatus = successfulRekuFetches > 0 ? 'UP' : 'DOWN';
+      const pintuStatus = successfulPintuFetches > 0 ? 'UP' : 'DOWN';
 
+      const allExchanges = [
+        { name: 'binance', status: binanceStatus },
+        { name: 'bybit', status: bybitStatus },
+        { name: 'gateio', status: gateioStatus },
+        { name: 'tokocrypto', status: tokocryptoStatus },
+        { name: 'indodax', status: indodaxStatus },
+        { name: 'reku', status: rekuStatus },
+        { name: 'pintu', status: pintuStatus }
+      ];
+
+      const upCount = allExchanges.filter(e => e.status === 'UP').length;
       let status = 'UP';
-      if (binanceStatus === 'DOWN' || bybitStatus === 'DOWN' || gateioStatus === 'DOWN') {
-        status = 'DEGRADED';
-      }
-      if (binanceStatus === 'DOWN' && bybitStatus === 'DOWN' && gateioStatus === 'DOWN') {
+      if (upCount === 0) {
         status = 'DOWN';
+      } else if (upCount < allExchanges.length) {
+        status = 'DEGRADED';
       }
 
       latestHealthStatus = {
-        binance: binanceStatus,
-        bybit: bybitStatus,
-        gateio: gateioStatus,
+        binance: { status: binanceStatus, latency: apiLatencies['binance'] ?? 0 },
+        bybit: { status: bybitStatus, latency: apiLatencies['bybit'] ?? 0 },
+        gateio: { status: gateioStatus, latency: apiLatencies['gateio'] ?? 0 },
+        tokocrypto: { status: tokocryptoStatus, latency: apiLatencies['tokocrypto'] ?? 0 },
+        indodax: { status: indodaxStatus, latency: apiLatencies['indodax'] ?? 0 },
+        reku: { status: rekuStatus, latency: apiLatencies['reku'] ?? 0 },
+        pintu: { status: pintuStatus, latency: apiLatencies['pintu'] ?? 0 },
         status
       };
 
-      log.info(`Market data refreshed | Binance: ${successfulBinanceFetches}/${coins.length} | Bybit: ${successfulBybitFetches}/${coins.length} | Gate.io: ${successfulGateioFetches}/${coins.length}`);
+      log.info(`Market data refreshed | Binance: ${successfulBinanceFetches}/${coins.length} | Bybit: ${successfulBybitFetches}/${coins.length} | Gate.io: ${successfulGateioFetches}/${coins.length} | Tokocrypto: ${successfulTokocryptoFetches}/${coins.length} | Indodax: ${successfulIndodaxFetches}/${coins.length} | Reku: ${successfulRekuFetches}/${coins.length} | Pintu: ${successfulPintuFetches}/${coins.length}`);
 
       latestMarketData = results;
       return results;

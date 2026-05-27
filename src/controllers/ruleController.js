@@ -1,4 +1,4 @@
-import { CreateRule, GetRules, GetRulesByUser, GetRuleById, UpdateRule, DeleteRule } from '../service/dbService.js';
+import { CreateRule, GetRules, GetRulesByUser, GetRuleById, UpdateRule, DeleteRule, GetActiveRulesCountByUser } from '../service/dbService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../helper/logger.js';
 
@@ -44,13 +44,22 @@ export const RuleController = {
         return BaseResponse(c, 'Missing required fields (name, symbol, rule_type, threshold, time_window_hours)', 'badRequest');
       }
 
-      // Gating: Free tier users can only create rules for BTC, ETH, BNB
-      const allowedFreeCoins = ['btc', 'eth', 'bnb', 'btcusdt', 'ethusdt', 'bnbusdt'];
+      // F-03 Gating alerts by user tier
       const userRole = user ? user.role : 'FREE';
-      if (userRole === 'FREE' && !allowedFreeCoins.includes(body.symbol.toLowerCase())) {
+      if (userRole === 'FREE' || userRole === 'STARTER') {
         return BaseResponse(
           c,
-          'Sebagai pengguna tier FREE, Anda hanya dapat membuat alert untuk koin BTC, ETH, dan BNB. Silakan tingkatkan akun Anda.',
+          `Sebagai pengguna tier ${userRole}, Anda tidak memiliki akses untuk membuat alert rules. Silakan upgrade ke paket PRO ke atas.`,
+          'forbidden'
+        );
+      }
+
+      const activeCount = await GetActiveRulesCountByUser(userId);
+      const isNewActive = body.is_active !== undefined ? Number(body.is_active) : 1;
+      if (userRole === 'PRO' && isNewActive === 1 && activeCount >= 5) {
+        return BaseResponse(
+          c,
+          'Batas alert aktif tercapai. Pengguna tier PRO maksimal memiliki 5 alert aktif secara bersamaan. Silakan upgrade ke tier ELITE untuk alert tak terbatas.',
           'forbidden'
         );
       }
@@ -99,6 +108,29 @@ export const RuleController = {
       const time_window_hours = body.time_window_hours !== undefined ? Number(body.time_window_hours) : existing.time_window_hours;
       const is_active = body.is_active !== undefined ? Number(body.is_active) : existing.is_active;
 
+      // F-03 Gating alerts by user tier
+      const user = c.get('user');
+      const userRole = user ? user.role : 'FREE';
+      if (userRole === 'FREE' || userRole === 'STARTER') {
+        return BaseResponse(
+          c,
+          `Sebagai pengguna tier ${userRole}, Anda tidak memiliki akses untuk mengelola alert rules. Silakan upgrade ke paket PRO ke atas.`,
+          'forbidden'
+        );
+      }
+
+      const activeCount = await GetActiveRulesCountByUser(existing.user_id);
+      const wasActive = existing.is_active === 1;
+      const isNewActive = is_active === 1;
+
+      if (userRole === 'PRO' && isNewActive && !wasActive && activeCount >= 5) {
+        return BaseResponse(
+          c,
+          'Batas alert aktif tercapai. Pengguna tier PRO maksimal memiliki 5 alert aktif secara bersamaan. Silakan upgrade ke tier ELITE untuk alert tak terbatas.',
+          'forbidden'
+        );
+      }
+
       const validTypes = ['PRICE_DROP_PERCENT', 'PRICE_RISE_PERCENT', 'PRICE_ABOVE', 'PRICE_BELOW', 'SPREAD_ABOVE'];
       if (!validTypes.includes(rule_type)) {
         return BaseResponse(c, `Invalid rule type. Must be one of: ${validTypes.join(', ')}`, 'badRequest');
@@ -130,6 +162,20 @@ export const RuleController = {
       return BaseResponse(c, 'Rule deleted successfully', 'success', { id });
     } catch (err) {
       log.error(`Failed to delete rule: ${err.message}`);
+      return BaseResponse(c, 'Internal server error', 'internalServerError');
+    }
+  },
+
+  runBacktest: async (c) => {
+    try {
+      return BaseResponse(
+        c,
+        'Fitur Backtest Rule saat ini sedang dalam tahap brainstorm/pengembangan.',
+        'success',
+        { status: 'DEFERRED' }
+      );
+    } catch (err) {
+      log.error(`Failed to run backtest stub: ${err.message}`);
       return BaseResponse(c, 'Internal server error', 'internalServerError');
     }
   },
