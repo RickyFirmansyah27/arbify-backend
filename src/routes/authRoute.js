@@ -1,14 +1,17 @@
 import { Hono } from 'hono';
 import { AuthController } from '../controllers/authController.js';
 import { requireAuth, optionalAuth } from '../middleware/authMiddleware.js';
+import { strictRateLimiter } from '../middleware/rateLimiter.js';
 
 export const authRoute = new Hono();
 
-authRoute.post('/register', AuthController.register);
-authRoute.post('/login', AuthController.login);
+// BUG-12 fix: strict 5 req/min limit on sensitive auth endpoints (brute-force protection)
+authRoute.post('/register', strictRateLimiter(), AuthController.register);
+authRoute.post('/login', strictRateLimiter(), AuthController.login);
 authRoute.get('/me', requireAuth, AuthController.me);
 authRoute.post('/upgrade', requireAuth, AuthController.upgrade);
 authRoute.post('/telegram', requireAuth, AuthController.updateTelegramChatId);
 authRoute.post('/apikey', requireAuth, AuthController.generateApiKey);
 authRoute.post('/click', optionalAuth, AuthController.logClick);
 authRoute.post('/onboarding-complete', requireAuth, AuthController.completeOnboarding);
+

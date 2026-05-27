@@ -1,8 +1,7 @@
 import { verify } from 'hono/jwt';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { GetUserById } from '../service/dbService.js';
-
-const JWT_SECRET = process.env.JWT_SECRET || 'qrypto-jwt-super-secret-key-12345!';
+import { JWT_SECRET } from '../config/authConfig.js';
 
 /**
  * Middleware to enforce authentication via Bearer token

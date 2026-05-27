@@ -6,6 +6,16 @@ import { Logger } from '../helper/logger.js';
 
 const log = Logger.with('DbService');
 
+/**
+ * Normalize a symbol string: lowercase and ensure it ends with 'usdt'.
+ * @param {string} symbol
+ * @returns {string}
+ */
+const normalizeSymbol = (symbol) => {
+  const s = symbol.toLowerCase();
+  return s.endsWith('usdt') ? s : s + 'usdt';
+};
+
 const client = createClient({
   url: config.db.url,
   authToken: config.db.authToken,
@@ -302,10 +312,7 @@ export const InsertHistoricalKline = async (symbol, openTime, openPrice, highPri
 };
 
 export const GetHistoricalKlines = async (symbol, fromTimeMs, toTimeMs) => {
-  let sym = symbol.toLowerCase();
-  if (!sym.endsWith('usdt')) {
-    sym += 'usdt';
-  }
+  const sym = normalizeSymbol(symbol);
   const res = await client.execute({
     sql: QUERIES.GET_HISTORICAL_KLINES,
     args: [sym, Number(fromTimeMs), Number(toTimeMs)]
@@ -314,10 +321,7 @@ export const GetHistoricalKlines = async (symbol, fromTimeMs, toTimeMs) => {
 };
 
 export const GetTicksForBacktest = async (symbol, fromIso, toIso) => {
-  let sym = symbol.toLowerCase();
-  if (!sym.endsWith('usdt')) {
-    sym += 'usdt';
-  }
+  const sym = normalizeSymbol(symbol);
   const res = await client.execute({
     sql: QUERIES.GET_TICKS_FOR_BACKTEST,
     args: [sym, fromIso, toIso]
@@ -326,10 +330,7 @@ export const GetTicksForBacktest = async (symbol, fromIso, toIso) => {
 };
 
 export const GetTicksForHeatmap = async (symbol, lookbackDays) => {
-  let sym = symbol.toLowerCase();
-  if (!sym.endsWith('usdt')) {
-    sym += 'usdt';
-  }
+  const sym = normalizeSymbol(symbol);
   const cutoff = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000).toISOString();
   const res = await client.execute({
     sql: QUERIES.GET_TICKS_FOR_HEATMAP,
@@ -357,10 +358,7 @@ export const QueryLeaderboardCoins = async (lookbackHours = 24) => {
 };
 
 export const CountHistoricalKlines = async (symbol) => {
-  let sym = symbol.toLowerCase();
-  if (!sym.endsWith('usdt')) {
-    sym += 'usdt';
-  }
+  const sym = normalizeSymbol(symbol);
   const res = await client.execute({
     sql: QUERIES.COUNT_HISTORICAL_KLINES,
     args: [sym]

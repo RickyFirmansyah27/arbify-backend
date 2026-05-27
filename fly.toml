@@ -11,6 +11,10 @@ kill_timeout = '10s'
 [build]
 
 [env]
+  # BUG-04: Set ALLOW_ORIGIN to your exact frontend domain before going live!
+  # Example: ALLOW_ORIGIN = 'https://arbify.vercel.app'
+  # Multiple origins: ALLOW_ORIGIN = 'https://arbify.vercel.app,https://www.arbify.id'
+  # Current '*' is acceptable ONLY for development/staging — NOT for production.
   ALLOW_ORIGIN = '*'
   CACHE_TTL_MS = '30000'
   DB_LEDGER_CLEANUP_INTERVAL_MS = '3600000'

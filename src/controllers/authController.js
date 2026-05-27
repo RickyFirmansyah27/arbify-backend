@@ -1,27 +1,59 @@
 import crypto from 'crypto';
 import { sign } from 'hono/jwt';
+import { JWT_SECRET, HASH_VERSION } from '../config/authConfig.js';
 import { CreateUser, GetUserByUsername, UpdateUserRole, UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick, UpdateUserOnboardingCompleted } from '../service/dbService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'qrypto-jwt-super-secret-key-12345!';
+/** Current PBKDF2 iterations (NIST SP 800-132 recommendation for sha512) */
+const PBKDF2_ITERATIONS_V2 = 310_000;
+/** Legacy iterations — used only for verifying old passwords */
+const PBKDF2_ITERATIONS_V1 = 1_000;
 
 /**
- * Hash password securely using Node.js native crypto pbkdf2
+ * Hash password securely using Node.js native crypto pbkdf2 (async).
+ * New passwords use v2 format: `v2:salt:hash` (310,000 iterations).
+ * @param {string} password
+ * @returns {Promise<string>}
  */
 export const HashPassword = (password) => {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const hash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
-  return `${salt}:${hash}`;
+  return new Promise((resolve, reject) => {
+    const salt = crypto.randomBytes(16).toString('hex');
+    crypto.pbkdf2(password, salt, PBKDF2_ITERATIONS_V2, 64, 'sha512', (err, derivedKey) => {
+      if (err) reject(err);
+      else resolve(`v${HASH_VERSION.V2}:${salt}:${derivedKey.toString('hex')}`);
+    });
+  });
 };
 
 /**
- * Verify password matching
+ * Verify password matching. Supports both v1 (legacy sync 1k iters) and v2 (async 310k iters).
+ * @param {string} password
+ * @param {string} storedHash
+ * @returns {Promise<boolean>}
  */
 export const VerifyPassword = (password, storedHash) => {
-  if (!storedHash || !storedHash.includes(':')) return false;
-  const [salt, hash] = storedHash.split(':');
-  const checkHash = crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
-  return hash === checkHash;
+  return new Promise((resolve, reject) => {
+    if (!storedHash || !storedHash.includes(':')) {
+      resolve(false);
+      return;
+    }
+
+    // Detect version by prefix: 'v2:salt:hash' vs legacy 'salt:hash'
+    const isV2 = storedHash.startsWith('v2:');
+    const iterations = isV2 ? PBKDF2_ITERATIONS_V2 : PBKDF2_ITERATIONS_V1;
+    const parts = isV2 ? storedHash.split(':').slice(1) : storedHash.split(':');
+
+    if (parts.length < 2) {
+      resolve(false);
+      return;
+    }
+
+    const [salt, hash] = parts;
+    crypto.pbkdf2(password, salt, iterations, 64, 'sha512', (err, derivedKey) => {
+      if (err) reject(err);
+      else resolve(hash === derivedKey.toString('hex'));
+    });
+  });
 };
 
 export const AuthController = {
@@ -32,17 +64,19 @@ export const AuthController = {
         return BaseResponse(c, 'Username dan password wajib diisi.', 'badRequest');
       }
 
-      if (username.length < 3 || password.length < 6) {
-        return BaseResponse(c, 'Username minimal 3 karakter, password minimal 6 karakter.', 'badRequest');
+      // BUG-13 fix: sanitize username — alphanumeric + underscore only
+      const sanitizedUsername = String(username).trim().replace(/[^a-zA-Z0-9_]/g, '');
+      if (sanitizedUsername.length < 3 || password.length < 6) {
+        return BaseResponse(c, 'Username minimal 3 karakter (hanya huruf, angka, underscore), password minimal 6 karakter.', 'badRequest');
       }
 
-      const existing = await GetUserByUsername(username);
+      const existing = await GetUserByUsername(sanitizedUsername);
       if (existing) {
         return BaseResponse(c, 'Username sudah terdaftar.', 'badRequest');
       }
 
-      const passwordHash = HashPassword(password);
-      await CreateUser(username, passwordHash, 'FREE');
+      const passwordHash = await HashPassword(password);
+      await CreateUser(sanitizedUsername, passwordHash, 'FREE');
 
       return BaseResponse(c, 'Registrasi berhasil. Silakan login.', 'success');
     } catch (err) {
@@ -58,7 +92,8 @@ export const AuthController = {
       }
 
       const user = await GetUserByUsername(username);
-      if (!user || !VerifyPassword(password, user.password_hash)) {
+      const passwordMatch = user ? await VerifyPassword(password, user.password_hash) : false;
+      if (!user || !passwordMatch) {
         return BaseResponse(c, 'Username atau password salah.', 'badRequest');
       }
 

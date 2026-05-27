@@ -1,4 +1,4 @@
-import { GetMarketDataFromSources, CheckIntegrationsHealth } from '../service/aggregatorService.js';
+import { GetMarketDataFromSources, CheckIntegrationsHealth, GetCachedUSDIDR } from '../service/aggregatorService.js';
 import { QueryLeaderboardRoutes, QueryLeaderboardCoins } from '../service/dbService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 
@@ -47,5 +47,15 @@ export const MarketController = {
     } catch (err) {
       return BaseResponse(c, `Failed to fetch leaderboard: ${err.message}`, 'internalServerError');
     }
+  },
+
+  /**
+   * BUG-11 fix: expose backend cached USD/IDR rate so frontend doesn't
+   * need to independently call er-api.com (eliminating rate discrepancy).
+   */
+  getExchangeRate: (c) => {
+    const rate = GetCachedUSDIDR();
+    return BaseResponse(c, 'USD/IDR rate retrieved from backend cache', 'success', { usdIdrRate: rate });
   }
 };
+
