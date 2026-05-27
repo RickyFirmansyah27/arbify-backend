@@ -88,6 +88,18 @@ export const DROP_AND_CREATE_TABLES = `
     notes               TEXT,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS whale_alerts (
+    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+    timestamp           INTEGER NOT NULL,
+    emojis              TEXT,
+    amount_coin         TEXT    NOT NULL,
+    amount_usd          TEXT    NOT NULL,
+    description         TEXT    NOT NULL,
+    transaction_url     TEXT    NOT NULL,
+    created_at          TEXT    NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_whale_alerts_timestamp ON whale_alerts(timestamp DESC);
 `;
 
 // Safe migration: add local exchange columns and user columns to existing databases.
@@ -311,4 +323,25 @@ export const GET_TRADE_JOURNAL_STATS = `
     COALESCE(AVG(actual_profit_idr), 0) as avg_profit
   FROM trade_journal
   WHERE user_id = ?
+`;
+
+export const INSERT_WHALE_ALERT = `
+  INSERT INTO whale_alerts (timestamp, emojis, amount_coin, amount_usd, description, transaction_url, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?)
+`;
+
+export const GET_LATEST_WHALE_ALERTS = `
+  SELECT * FROM whale_alerts ORDER BY timestamp DESC LIMIT ?
+`;
+
+export const CHECK_WHALE_ALERT_EXISTS = `
+  SELECT COUNT(*) AS count FROM whale_alerts WHERE transaction_url = ? OR (timestamp = ? AND amount_usd = ?)
+`;
+
+export const DELETE_OLD_WHALE_ALERTS = `
+  DELETE FROM whale_alerts WHERE timestamp < ?
+`;
+
+export const GET_USERS_FOR_ALERTS = `
+  SELECT id, username, role, telegram_chat_id FROM users WHERE role IN ('PRO', 'ELITE') AND telegram_chat_id IS NOT NULL
 `;

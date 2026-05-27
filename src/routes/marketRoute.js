@@ -13,4 +13,7 @@ marketRoute.get('/rate', cacheMiddleware(600000), MarketController.getExchangeRa
 marketRoute.get('/best-time', cacheMiddleware(300000), MarketController.getBestTimeAnalytics);
 marketRoute.get('/fees', cacheMiddleware(86400000), MarketController.getWithdrawalFees);
 marketRoute.get('/allocator', optionalAuth, MarketController.getCapitalAllocation);
+marketRoute.get('/whale-alerts', optionalAuth, MarketController.getWhaleAlerts);
+marketRoute.get('/funding', optionalAuth, MarketController.getFundingRates);
+marketRoute.get('/liquidations', optionalAuth, MarketController.getLiquidations);
 

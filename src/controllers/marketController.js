@@ -1,6 +1,8 @@
 import { GetMarketDataFromSources, CheckIntegrationsHealth, GetCachedUSDIDR } from '../service/aggregatorService.js';
-import { QueryLeaderboardRoutes, QueryLeaderboardCoins, GetBestTimeAnalytics } from '../service/dbService.js';
+import { QueryLeaderboardRoutes, QueryLeaderboardCoins, GetBestTimeAnalytics, GetLatestWhaleAlerts } from '../service/dbService.js';
 import { WITHDRAWAL_FEES } from '../config/feeConfig.js';
+import { GetFundingRates } from '../service/fundingService.js';
+import { GetLatestLiquidations } from '../service/liquidationService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../helper/logger.js';
 
@@ -142,6 +144,64 @@ export const MarketController = {
     } catch (err) {
       log.error(`Capital allocation calculation failed: ${err.message}`);
       return BaseResponse(c, `Gagal menghitung alokasi modal: ${err.message}`, 'internalServerError');
+    }
+  },
+
+  getWhaleAlerts: async (c) => {
+    try {
+      const user = c.get('user');
+      const userRole = user ? user.role : 'FREE';
+
+      let alerts = await GetLatestWhaleAlerts(30);
+
+      // Free user gating: 10-minute delay check
+      if (userRole === 'FREE' && user?.username !== 'owner') {
+        const tenMinutesAgo = Math.floor((Date.now() - 10 * 60 * 1000) / 1000);
+        alerts = alerts.filter(a => a.timestamp <= tenMinutesAgo);
+      }
+
+      return BaseResponse(c, 'Successfully retrieved whale alerts', 'success', alerts);
+    } catch (err) {
+      log.error(`Whale alerts fetch failed: ${err.message}`);
+      return BaseResponse(c, `Failed to fetch whale alerts: ${err.message}`, 'internalServerError');
+    }
+  },
+
+  getFundingRates: async (c) => {
+    try {
+      const user = c.get('user');
+      const userRole = user ? user.role : 'FREE';
+
+      if (userRole === 'FREE' || userRole === 'STARTER') {
+        if (user?.username !== 'owner') {
+          return BaseResponse(c, 'Gagal memuat scan funding rates. Fitur ini memerlukan paket langganan minimal tier PRO.', 'forbidden');
+        }
+      }
+
+      const rates = await GetFundingRates();
+      return BaseResponse(c, 'Successfully retrieved live funding rates and APY metrics', 'success', rates);
+    } catch (err) {
+      log.error(`Funding rates fetch failed: ${err.message}`);
+      return BaseResponse(c, `Failed to fetch funding rates: ${err.message}`, 'internalServerError');
+    }
+  },
+
+  getLiquidations: async (c) => {
+    try {
+      const user = c.get('user');
+      const userRole = user ? user.role : 'FREE';
+
+      if (userRole === 'FREE' || userRole === 'STARTER') {
+        if (user?.username !== 'owner') {
+          return BaseResponse(c, 'Gagal memuat ticker likuidasi. Fitur ini memerlukan paket langganan minimal tier PRO.', 'forbidden');
+        }
+      }
+
+      const liquidations = GetLatestLiquidations();
+      return BaseResponse(c, 'Successfully retrieved live liquidations', 'success', liquidations);
+    } catch (err) {
+      log.error(`Liquidations fetch failed: ${err.message}`);
+      return BaseResponse(c, `Failed to fetch liquidations: ${err.message}`, 'internalServerError');
     }
   }
 };

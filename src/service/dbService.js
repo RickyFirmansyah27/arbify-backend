@@ -115,6 +115,26 @@ export const RunMigration = async () => {
   } catch (err) {
     log.warn(`Migration trade_journal failed: ${err.message}`);
   }
+
+  // Create whale_alerts table if not exists
+  try {
+    await client.execute(`
+      CREATE TABLE IF NOT EXISTS whale_alerts (
+        id                  INTEGER PRIMARY KEY AUTOINCREMENT,
+        timestamp           INTEGER NOT NULL,
+        emojis              TEXT,
+        amount_coin         TEXT    NOT NULL,
+        amount_usd          TEXT    NOT NULL,
+        description         TEXT    NOT NULL,
+        transaction_url     TEXT    NOT NULL,
+        created_at          TEXT    NOT NULL
+      )
+    `);
+    await client.execute(`CREATE INDEX IF NOT EXISTS idx_whale_alerts_timestamp ON whale_alerts(timestamp DESC)`);
+    log.info('Migration: whale_alerts table and index verified/created.');
+  } catch (err) {
+    log.warn(`Migration whale_alerts failed: ${err.message}`);
+  }
 };
 
 
@@ -603,6 +623,53 @@ export const GetActiveRulesCountByUser = async (userId) => {
     args: [userId]
   });
   return Number(res.rows[0]?.active_count ?? 0);
+};
+
+export const InsertWhaleAlert = async (data) => {
+  const createdAt = new Date().toISOString();
+  return await client.execute({
+    sql: QUERIES.INSERT_WHALE_ALERT,
+    args: [
+      Number(data.timestamp),
+      data.emojis ?? '',
+      data.amount_coin,
+      data.amount_usd,
+      data.description,
+      data.transaction_url,
+      createdAt
+    ]
+  });
+};
+
+export const GetLatestWhaleAlerts = async (limit = 30) => {
+  const res = await client.execute({
+    sql: QUERIES.GET_LATEST_WHALE_ALERTS,
+    args: [limit]
+  });
+  return res.rows;
+};
+
+export const CheckWhaleAlertExists = async (transactionUrl, timestamp, amountUsd) => {
+  const res = await client.execute({
+    sql: QUERIES.CHECK_WHALE_ALERT_EXISTS,
+    args: [transactionUrl, Number(timestamp), amountUsd]
+  });
+  return Number(res.rows[0]?.count ?? 0) > 0;
+};
+
+export const DeleteOldWhaleAlerts = async (retentionSeconds = 604800) => { // default 7 days retention
+  const cutoff = Math.floor(Date.now() - retentionSeconds * 1000);
+  return await client.execute({
+    sql: QUERIES.DELETE_OLD_WHALE_ALERTS,
+    args: [cutoff]
+  });
+};
+
+export const GetUsersForAlerts = async () => {
+  const res = await client.execute({
+    sql: QUERIES.GET_USERS_FOR_ALERTS
+  });
+  return res.rows;
 };
 
 export const checkDbHealth = async () => {
