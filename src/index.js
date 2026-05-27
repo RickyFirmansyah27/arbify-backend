@@ -6,11 +6,11 @@ import { ErrorHandler } from './middleware/errorHandler.js';
 import { BaseResponse } from './helper/baseResponse.js';
 import { router } from './routes/index.js';
 import { Logger } from './helper/logger.js';
-import { checkDbHealth, DeleteOlderTicks, DeleteOlderHistoricalKlines, InsertTick, RunMigration } from './service/dbService.js';
+import { checkDbHealth, DeleteOlderTicks, InsertTick, RunMigration } from './service/dbService.js';
 import { StartPricePoller, GetCachedMarketData, GetCachedUSDIDR } from './service/aggregatorService.js';
 import { InitBinanceWebSocket, CloseBinanceWebSocket } from './service/binanceService.js';
 import { InitBybitWebSocket, CloseBybitWebSocket } from './service/bybitService.js';
-import { SyncHistoricalData, SyncHistoricalKlines } from './service/historicalService.js';
+import { SyncHistoricalData } from './service/historicalService.js';
 import { StartSpreadScanner } from './service/scannerService.js';
 import { StartTelegramBotPoller, StopTelegramBotPoller } from './service/telegramService.js';
 import { InitLiquidationWebSocket, CloseLiquidationWebSocket } from './service/liquidationService.js';
@@ -73,10 +73,6 @@ globalThis.setTimeout(() => {
   log.info('Starting delayed historical data sync in background...');
   SyncHistoricalData().catch((err) => {
     log.error(`Startup historical sync failed: ${err.message}`);
-  });
-
-  SyncHistoricalKlines().catch((err) => {
-    log.error(`Startup 30-day historical klines sync failed: ${err.message}`);
   });
 }, 10000);
 
@@ -182,18 +178,11 @@ globalThis.setTimeout(runPriceSnapshot, 30000);
 const snapshotIntervalId = globalThis.setInterval(runPriceSnapshot, SNAPSHOT_INTERVAL_MS);
 log.info(`Price snapshot scheduler started — saving every ${SNAPSHOT_INTERVAL_MS / 60000} minutes (20 primary coins)`);
 
-const historicalCleanupIntervalId = globalThis.setInterval(() => {
-  DeleteOlderHistoricalKlines().catch((err) => {
-    log.error(`Periodic historical klines cleanup failed: ${err.message}`);
-  });
-}, config.db.historicalCleanupIntervalMs);
-
 // ─── Graceful shutdown (Fly.io sends SIGTERM before stopping the machine) ─────
 const shutdown = (signal) => {
   log.info(`${signal} received — shutting down gracefully...`);
   clearInterval(historicalSyncIntervalId);
   clearInterval(ledgerCleanupIntervalId);
-  clearInterval(historicalCleanupIntervalId);
   clearInterval(snapshotIntervalId);
   CloseBinanceWebSocket();
   CloseBybitWebSocket();

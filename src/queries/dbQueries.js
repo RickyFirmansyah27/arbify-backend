@@ -22,28 +22,9 @@ export const DROP_AND_CREATE_TABLES = `
   CREATE INDEX IF NOT EXISTS idx_price_ticks_symbol_timestamp
     ON price_ticks(symbol, timestamp);
 
-
-
-  CREATE TABLE IF NOT EXISTS historical_klines (
-    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-    symbol              TEXT    NOT NULL,
-    open_time           INTEGER NOT NULL,
-    open_price          REAL    NOT NULL,
-    high_price          REAL    NOT NULL,
-    low_price           REAL    NOT NULL,
-    close_price         REAL    NOT NULL,
-    volume              REAL    NOT NULL,
-    close_time          INTEGER NOT NULL,
-    UNIQUE(symbol, open_time)
-  );
-  CREATE INDEX IF NOT EXISTS idx_historical_klines_symbol_time
-    ON historical_klines(symbol, open_time);
-
   CREATE INDEX IF NOT EXISTS idx_price_ticks_timestamp
     ON price_ticks(timestamp);
 
-  CREATE INDEX IF NOT EXISTS idx_historical_klines_open_time
-    ON historical_klines(open_time);
   CREATE TABLE IF NOT EXISTS users (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     username            TEXT    UNIQUE NOT NULL,
@@ -75,18 +56,6 @@ export const DROP_AND_CREATE_TABLES = `
     notes               TEXT,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   );
-
-  CREATE TABLE IF NOT EXISTS whale_alerts (
-    id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-    timestamp           INTEGER NOT NULL,
-    emojis              TEXT,
-    amount_coin         TEXT    NOT NULL,
-    amount_usd          TEXT    NOT NULL,
-    description         TEXT    NOT NULL,
-    transaction_url     TEXT    NOT NULL,
-    created_at          TEXT    NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS idx_whale_alerts_timestamp ON whale_alerts(timestamp DESC);
 `;
 
 // Safe migration: add local exchange columns and user columns to existing databases.
@@ -140,34 +109,7 @@ export const DELETE_OLD_TICKS = `
 `;
 
 
-export const DELETE_OLD_HISTORICAL_KLINES = `
-  DELETE FROM historical_klines
-  WHERE open_time < ?
-`;
-
 export const CHECK_VERSION = 'SELECT sqlite_version() AS version';
-
-export const INSERT_HISTORICAL_KLINE = `
-  INSERT OR REPLACE INTO historical_klines (
-    symbol, open_time, open_price, high_price, low_price, close_price, volume, close_time
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-`;
-
-export const GET_HISTORICAL_KLINES = `
-  SELECT * FROM historical_klines
-  WHERE symbol = ? AND open_time >= ? AND open_time <= ?
-  ORDER BY open_time ASC
-`;
-
-export const COUNT_HISTORICAL_KLINES = `
-  SELECT COUNT(*) AS count FROM historical_klines WHERE symbol = ?
-`;
-
-export const GET_TICKS_FOR_BACKTEST = `
-  SELECT * FROM price_ticks
-  WHERE symbol = ? AND timestamp >= ? AND timestamp <= ?
-  ORDER BY timestamp ASC
-`;
 
 export const GET_TICKS_FOR_HEATMAP = `
   SELECT timestamp, binance_price, bybit_price, gateio_price, tokocrypto_price, indodax_price, reku_price, pintu_price
@@ -284,23 +226,4 @@ export const GET_TRADE_JOURNAL_STATS = `
   WHERE user_id = ?
 `;
 
-export const INSERT_WHALE_ALERT = `
-  INSERT INTO whale_alerts (timestamp, emojis, amount_coin, amount_usd, description, transaction_url, created_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
-`;
 
-export const GET_LATEST_WHALE_ALERTS = `
-  SELECT * FROM whale_alerts ORDER BY timestamp DESC LIMIT ?
-`;
-
-export const CHECK_WHALE_ALERT_EXISTS = `
-  SELECT COUNT(*) AS count FROM whale_alerts WHERE transaction_url = ? OR (timestamp = ? AND amount_usd = ?)
-`;
-
-export const DELETE_OLD_WHALE_ALERTS = `
-  DELETE FROM whale_alerts WHERE timestamp < ?
-`;
-
-export const GET_USERS_FOR_ALERTS = `
-  SELECT id, username, role, telegram_chat_id FROM users WHERE role IN ('PRO', 'ELITE') AND telegram_chat_id IS NOT NULL
-`;

@@ -115,26 +115,6 @@ export const RunMigration = async () => {
   } catch (err) {
     log.warn(`Migration trade_journal failed: ${err.message}`);
   }
-
-  // Create whale_alerts table if not exists
-  try {
-    await client.execute(`
-      CREATE TABLE IF NOT EXISTS whale_alerts (
-        id                  INTEGER PRIMARY KEY AUTOINCREMENT,
-        timestamp           INTEGER NOT NULL,
-        emojis              TEXT,
-        amount_coin         TEXT    NOT NULL,
-        amount_usd          TEXT    NOT NULL,
-        description         TEXT    NOT NULL,
-        transaction_url     TEXT    NOT NULL,
-        created_at          TEXT    NOT NULL
-      )
-    `);
-    await client.execute(`CREATE INDEX IF NOT EXISTS idx_whale_alerts_timestamp ON whale_alerts(timestamp DESC)`);
-    log.info('Migration: whale_alerts table and index verified/created.');
-  } catch (err) {
-    log.warn(`Migration whale_alerts failed: ${err.message}`);
-  }
 };
 
 
@@ -326,49 +306,7 @@ export const DeleteOlderTicks = async (durationSeconds = 172800) => {
 };
 
 
-export const DeleteOlderHistoricalKlines = async (durationSeconds = 5184000) => {
-  const cutoff = Date.now() - durationSeconds * 1000;
-  return await client.execute({
-    sql: QUERIES.DELETE_OLD_HISTORICAL_KLINES,
-    args: [cutoff],
-  });
-};
 
-// ─── Tema 4: Rule Engine & Backtester Public API ──────────────────────────────
-
-export const InsertHistoricalKline = async (symbol, openTime, openPrice, highPrice, lowPrice, closePrice, volume, closeTime) => {
-  return await client.execute({
-    sql: QUERIES.INSERT_HISTORICAL_KLINE,
-    args: [
-      symbol.toLowerCase(),
-      Number(openTime),
-      Number(openPrice),
-      Number(highPrice),
-      Number(lowPrice),
-      Number(closePrice),
-      Number(volume),
-      Number(closeTime)
-    ]
-  });
-};
-
-export const GetHistoricalKlines = async (symbol, fromTimeMs, toTimeMs) => {
-  const sym = normalizeSymbol(symbol);
-  const res = await client.execute({
-    sql: QUERIES.GET_HISTORICAL_KLINES,
-    args: [sym, Number(fromTimeMs), Number(toTimeMs)]
-  });
-  return res.rows;
-};
-
-export const GetTicksForBacktest = async (symbol, fromIso, toIso) => {
-  const sym = normalizeSymbol(symbol);
-  const res = await client.execute({
-    sql: QUERIES.GET_TICKS_FOR_BACKTEST,
-    args: [sym, fromIso, toIso]
-  });
-  return res.rows;
-};
 
 export const GetTicksForHeatmap = async (symbol, lookbackDays) => {
   const sym = normalizeSymbol(symbol);
@@ -408,14 +346,7 @@ export const QueryLeaderboardCoins = async (lookbackHours = 24) => {
   return res.rows;
 };
 
-export const CountHistoricalKlines = async (symbol) => {
-  const sym = normalizeSymbol(symbol);
-  const res = await client.execute({
-    sql: QUERIES.COUNT_HISTORICAL_KLINES,
-    args: [sym]
-  });
-  return res.rows[0]?.count ?? 0;
-};
+
 
 export const CreateUser = async (username, passwordHash, role = 'FREE') => {
   const created_at = new Date().toISOString();
@@ -553,61 +484,6 @@ export const GetTradeJournalStats = async (userId) => {
     args: [userId]
   });
   return res.rows[0] || { total_trades: 0, total_capital: 0, total_profit: 0, avg_profit: 0 };
-};
-
-export const GetActiveRulesCountByUser = async (userId) => {
-  const res = await client.execute({
-    sql: 'SELECT COUNT(*) AS active_count FROM rules WHERE user_id = ? AND is_active = 1',
-    args: [userId]
-  });
-  return Number(res.rows[0]?.active_count ?? 0);
-};
-
-export const InsertWhaleAlert = async (data) => {
-  const createdAt = new Date().toISOString();
-  return await client.execute({
-    sql: QUERIES.INSERT_WHALE_ALERT,
-    args: [
-      Number(data.timestamp),
-      data.emojis ?? '',
-      data.amount_coin,
-      data.amount_usd,
-      data.description,
-      data.transaction_url,
-      createdAt
-    ]
-  });
-};
-
-export const GetLatestWhaleAlerts = async (limit = 30) => {
-  const res = await client.execute({
-    sql: QUERIES.GET_LATEST_WHALE_ALERTS,
-    args: [limit]
-  });
-  return res.rows;
-};
-
-export const CheckWhaleAlertExists = async (transactionUrl, timestamp, amountUsd) => {
-  const res = await client.execute({
-    sql: QUERIES.CHECK_WHALE_ALERT_EXISTS,
-    args: [transactionUrl, Number(timestamp), amountUsd]
-  });
-  return Number(res.rows[0]?.count ?? 0) > 0;
-};
-
-export const DeleteOldWhaleAlerts = async (retentionSeconds = 604800) => { // default 7 days retention
-  const cutoff = Math.floor(Date.now() / 1000) - retentionSeconds;
-  return await client.execute({
-    sql: QUERIES.DELETE_OLD_WHALE_ALERTS,
-    args: [cutoff]
-  });
-};
-
-export const GetUsersForAlerts = async () => {
-  const res = await client.execute({
-    sql: QUERIES.GET_USERS_FOR_ALERTS
-  });
-  return res.rows;
 };
 
 export const checkDbHealth = async () => {
