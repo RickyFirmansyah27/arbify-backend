@@ -1,9 +1,9 @@
-# fly.toml app configuration file generated for qrypto-backend on 2026-05-22T05:58:45Z
+# fly.toml app configuration file generated for arbify-backend-6kstbg on 2026-05-27T14:16:10Z
 #
 # See https://fly.io/docs/reference/configuration/ for information about how to use this file.
 #
 
-app = 'qrypto-backend'
+app = 'arbify-backend-6kstbg'
 primary_region = 'sin'
 kill_signal = 'SIGTERM'
 kill_timeout = '10s'
@@ -11,15 +11,11 @@ kill_timeout = '10s'
 [build]
 
 [env]
-  # BUG-04: Set ALLOW_ORIGIN to your exact frontend domain before going live!
-  # Example: ALLOW_ORIGIN = 'https://arbify.vercel.app'
-  # Multiple origins: ALLOW_ORIGIN = 'https://arbify.vercel.app,https://www.arbify.id'
-  # Current '*' is acceptable ONLY for development/staging — NOT for production.
   ALLOW_ORIGIN = '*'
   CACHE_TTL_MS = '30000'
-  DB_LEDGER_CLEANUP_INTERVAL_MS = '3600000'
   DB_HISTORICAL_CLEANUP_INTERVAL_MS = '86400000'
   DB_HISTORY_WINDOW_SECONDS = '300'
+  DB_LEDGER_CLEANUP_INTERVAL_MS = '3600000'
   NODE_ENV = 'production'
   PORT = '3000'
 
