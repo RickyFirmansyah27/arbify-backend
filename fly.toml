@@ -17,9 +17,6 @@ kill_timeout = '10s'
   # Current '*' is acceptable ONLY for development/staging — NOT for production.
   ALLOW_ORIGIN = '*'
   CACHE_TTL_MS = '30000'
-  DB_LEDGER_CLEANUP_INTERVAL_MS = '3600000'
-  DB_HISTORICAL_CLEANUP_INTERVAL_MS = '86400000'
-  DB_HISTORY_WINDOW_SECONDS = '300'
   NODE_ENV = 'production'
   PORT = '3000'
 
