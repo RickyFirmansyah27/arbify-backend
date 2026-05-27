@@ -166,18 +166,4 @@ export const RuleController = {
     }
   },
 
-  runBacktest: async (c) => {
-    try {
-      return BaseResponse(
-        c,
-        'Fitur Backtest Rule saat ini sedang dalam tahap brainstorm/pengembangan.',
-        'success',
-        { status: 'DEFERRED' }
-      );
-    } catch (err) {
-      log.error(`Failed to run backtest stub: ${err.message}`);
-      return BaseResponse(c, 'Internal server error', 'internalServerError');
-    }
-  },
-
 };

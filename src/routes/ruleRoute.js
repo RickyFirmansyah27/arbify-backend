@@ -8,4 +8,3 @@ ruleRoute.get('/:id', RuleController.getRuleById);
 ruleRoute.post('/', RuleController.createRule);
 ruleRoute.put('/:id', RuleController.updateRule);
 ruleRoute.delete('/:id', RuleController.deleteRule);
-ruleRoute.post('/backtest', RuleController.runBacktest);
