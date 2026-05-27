@@ -48,14 +48,20 @@ app.notFound((c) => BaseResponse(c, 'Not Found', 'notFound'));
 
 const dbConnected = await checkDbHealth();
 if (!dbConnected) {
-  log.error('Database connection failed');
-  process.exit(1);
+  log.error('⚠️ [DATABASE] Database connection failed on startup!');
+  log.error('⚠️ [DATABASE] Ensure TURSO_DATABASE_URL and TURSO_AUTH_TOKEN are correctly configured.');
+  log.error('⚠️ [DATABASE] The server will start, but database-dependent features will be offline.');
+} else {
+  log.info('Database connection successful');
+  
+  // ─── Safe migration: add local price columns if they don't exist ──────────────
+  try {
+    await RunMigration();
+    log.info('Database migration check complete');
+  } catch (err) {
+    log.error(`⚠️ [MIGRATION] Migration failed on startup: ${err.message}`);
+  }
 }
-log.info('Database connection successful');
-
-// ─── Safe migration: add local price columns if they don't exist ──────────────
-await RunMigration();
-log.info('Database migration check complete');
 
 StartPricePoller();
 InitBinanceWebSocket();

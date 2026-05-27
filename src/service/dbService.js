@@ -16,10 +16,20 @@ const normalizeSymbol = (symbol) => {
   return s.endsWith('usdt') ? s : s + 'usdt';
 };
 
-const client = createClient({
-  url: config.db.url,
-  authToken: config.db.authToken,
-});
+let client;
+try {
+  client = createClient({
+    url: config.db.url || 'libsql://dummy-url.turso.io',
+    authToken: config.db.authToken,
+  });
+} catch (err) {
+  log.error(`⚠️ [DATABASE] Failed to initialize LibSQL client: ${err.message}`);
+  // Create a minimal mock/noop client so that calling client.execute/batch does not throw TypeError of undefined
+  client = {
+    execute: async () => { throw new Error('Database client not initialized due to invalid URL'); },
+    batch: async () => { throw new Error('Database client not initialized due to invalid URL'); }
+  };
+}
 
 // In-memory store for realtime ticks to avoid Turso cloud database write/read overload
 const realtimeTicksStore = new Map(); // symbol -> Array of { timestamp, symbol, price, received_at }
