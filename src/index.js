@@ -14,7 +14,6 @@ import { SyncHistoricalData } from './service/historicalService.js';
 import { StartSpreadScanner } from './service/scannerService.js';
 import { StartTelegramBotPoller, StopTelegramBotPoller } from './service/telegramService.js';
 import { InitLiquidationWebSocket, CloseLiquidationWebSocket } from './service/liquidationService.js';
-import { config } from "./config/globalConfig.js";
 
 const log = Logger.with('Arbify');
 const PORT = process.env.PORT || 3000;
@@ -86,7 +85,7 @@ const ledgerCleanupIntervalId = globalThis.setInterval(() => {
   DeleteOlderTicks().catch((err) => {
     log.error(`Periodic ledger ticks cleanup failed: ${err.message}`);
   });
-}, config.db.ledgerCleanupIntervalMs);
+}, 3600000); // Purge old price_ticks (older than 48 hours) every 1 hour to prevent DB bloat
 
 // ─── Snapshot Scheduler: persist prices every 2 minutes for heatmap density ─
 // Covers only 20 primary coins to balance DB writes vs heatmap data quality.

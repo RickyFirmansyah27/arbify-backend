@@ -9,8 +9,6 @@ export const config = {
   db: {
     url: cleanEnvVar(process.env.TURSO_DATABASE_URL),
     authToken: cleanEnvVar(process.env.TURSO_AUTH_TOKEN),
-    ledgerCleanupIntervalMs: Number(process.env.DB_LEDGER_CLEANUP_INTERVAL_MS) || 3_600_000,
-    historyWindowSeconds: Number(process.env.DB_HISTORY_WINDOW_SECONDS) || 300,
   },
   cache: {
     ttlMs: Number(process.env.CACHE_TTL_MS) || 30000,
