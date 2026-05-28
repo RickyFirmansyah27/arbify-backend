@@ -69,7 +69,7 @@ export const ArbitrageController = {
       }
 
       // Sanitize scoreBreakdown for FREE and STARTER tiers to enforce security gating
-      const isProOrAbove = user.role === 'PRO' || user.role === 'ELITE' || user.username === 'owner';
+      const isProOrAbove = user.role === 'PRO' || user.role === 'ELITE';
       let slicedMatrix = matrix.slice(0, limit);
       if (!isProOrAbove) {
         slicedMatrix = slicedMatrix.map(op => {
@@ -142,7 +142,7 @@ export const ArbitrageController = {
       }
 
       // Sanitize scoreBreakdown for FREE and STARTER tiers to enforce security gating
-      const isProOrAbove = user.role === 'PRO' || user.role === 'ELITE' || user.username === 'owner';
+      const isProOrAbove = user.role === 'PRO' || user.role === 'ELITE';
       let slicedOps = opportunities.slice(0, maxLimit);
       if (!isProOrAbove) {
         slicedOps = slicedOps.map(op => {

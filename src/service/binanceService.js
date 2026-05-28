@@ -8,11 +8,11 @@ import _ from 'lodash';
 const log = Logger.with('BinanceWS');
 
 const COINS = [
-  'btc', 'eth', 'sol', 'xrp', 'ada', 'doge', 'shib', 'avax', 'dot', 'link',
+  'btc', 'eth', 'bnb', 'sol', 'xrp', 'ada', 'doge', 'shib', 'avax', 'dot', 'link',
   'trx', 'matic', 'ltc', 'near', 'bch', 'uni', 'apt', 'fil', 'atom', 'vet',
   'ldo', 'arb', 'op', 'grt', 'algo', 'imx', 'stx', 'rndr', 'inj', 'theta',
   'egld', 'flow', 'axs', 'sand', 'mana', 'chz', 'ape', 'aave', 'crv', 'mkr',
-  'snx', 'rune', 'wld', 'sui', 'tia', 'sei', 'jasmy', 'gala', 'ftm', 'eos'
+  'snx', 'rune', 'wld', 'sui', 'tia', 'sei', 'jasmy', 'gala', 'ftm'
 ];
 
 let ws = null;

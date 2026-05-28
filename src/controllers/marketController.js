@@ -156,7 +156,7 @@ export const MarketController = {
       let alerts = await FetchWhaleAlertsLive();
 
       // Free user gating: 10-minute delay check
-      if (userRole === 'FREE' && user?.username !== 'owner') {
+      if (userRole === 'FREE') {
         const tenMinutesAgo = Math.floor((Date.now() - 10 * 60 * 1000) / 1000);
         alerts = alerts.filter(a => a.timestamp <= tenMinutesAgo);
       }
@@ -174,9 +174,7 @@ export const MarketController = {
       const userRole = user ? user.role : 'FREE';
 
       if (userRole === 'FREE' || userRole === 'STARTER') {
-        if (user?.username !== 'owner') {
-          return BaseResponse(c, 'Gagal memuat scan funding rates. Fitur ini memerlukan paket langganan minimal tier PRO.', 'forbidden');
-        }
+        return BaseResponse(c, 'Gagal memuat scan funding rates. Fitur ini memerlukan paket langganan minimal tier PRO.', 'forbidden');
       }
 
       const rates = await GetFundingRates();
@@ -193,9 +191,7 @@ export const MarketController = {
       const userRole = user ? user.role : 'FREE';
 
       if (userRole === 'FREE' || userRole === 'STARTER') {
-        if (user?.username !== 'owner') {
-          return BaseResponse(c, 'Gagal memuat ticker likuidasi. Fitur ini memerlukan paket langganan minimal tier PRO.', 'forbidden');
-        }
+        return BaseResponse(c, 'Gagal memuat ticker likuidasi. Fitur ini memerlukan paket langganan minimal tier PRO.', 'forbidden');
       }
 
       const liquidations = GetLatestLiquidations();

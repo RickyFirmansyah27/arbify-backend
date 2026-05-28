@@ -72,7 +72,7 @@ export const TrackerController = {
     let lookbackDays = 0;
     let roleLocked = false;
 
-    if (role === 'owner' || role === 'ELITE') {
+    if (role === 'ELITE') {
       lookbackDays = 90;
     } else if (role === 'PRO') {
       lookbackDays = 30;
