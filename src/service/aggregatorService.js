@@ -251,10 +251,27 @@ export const GetMarketDataFromSources = async () => {
         const pintuIdr       = pintuBatch[coin]       ?? null; // IDR
 
         // Convert IDR prices to USD for unified comparison in scanner
-        const indodaxUsd    = (indodaxIdr && usdIdrRate > 0) ? indodaxIdr / usdIdrRate : null;
-        const tokocryptoUsd = tokocryptoUsdt ?? null;
-        const rekuUsd       = (rekuIdr && usdIdrRate > 0)    ? rekuIdr / usdIdrRate    : null;
-        const pintuUsd      = (pintuIdr && usdIdrRate > 0)   ? pintuIdr / usdIdrRate   : null;
+        const indodaxUsdRaw    = (indodaxIdr && usdIdrRate > 0) ? indodaxIdr / usdIdrRate : null;
+        const tokocryptoUsdRaw = tokocryptoUsdt ?? null;
+        const rekuUsdRaw       = (rekuIdr && usdIdrRate > 0)    ? rekuIdr / usdIdrRate    : null;
+        const pintuUsdRaw      = (pintuIdr && usdIdrRate > 0)   ? pintuIdr / usdIdrRate   : null;
+
+        // Anomaly Detection: Discard prices that deviate from global benchmark by more than 5%
+        const refPrice = binancePrice ?? bybitData?.price ?? gateioData?.price ?? null;
+        const isAnomaly = (priceUsd, exchangeName) => {
+          if (!priceUsd || !refPrice) return false;
+          const deviation = Math.abs((priceUsd - refPrice) / refPrice);
+          if (deviation > 0.05) {
+            log.warn(`[ANOMALY] Discarded ${exchangeName} price for ${coin.toUpperCase()}: $${priceUsd.toFixed(4)} vs benchmark $${refPrice.toFixed(4)} (deviation: ${(deviation * 100).toFixed(2)}%)`);
+            return true;
+          }
+          return false;
+        };
+
+        const indodaxUsd    = isAnomaly(indodaxUsdRaw, 'indodax') ? null : indodaxUsdRaw;
+        const tokocryptoUsd = isAnomaly(tokocryptoUsdRaw, 'tokocrypto') ? null : tokocryptoUsdRaw;
+        const rekuUsd       = isAnomaly(rekuUsdRaw, 'reku') ? null : rekuUsdRaw;
+        const pintuUsd      = isAnomaly(pintuUsdRaw, 'pintu') ? null : pintuUsdRaw;
 
         results[coin + 'usdt'] = {
           symbol: coin.toUpperCase(),
@@ -268,10 +285,10 @@ export const GetMarketDataFromSources = async () => {
           pintu:      pintuUsd,
 
           // Raw values for DB storage (tokocrypto in USDT, rest in IDR)
-          tokocrypto_raw: tokocryptoBatch[coin] ?? null,
-          indodax_raw:    indodaxBatch[coin]    ?? null,
-          reku_raw:       rekuBatch[coin]        ?? null,
-          pintu_raw:      pintuBatch[coin]       ?? null,
+          tokocrypto_raw: tokocryptoUsd ? (tokocryptoBatch[coin] ?? null) : null,
+          indodax_raw:    indodaxUsd    ? (indodaxBatch[coin]    ?? null) : null,
+          reku_raw:       rekuUsd       ? (rekuBatch[coin]        ?? null) : null,
+          pintu_raw:      pintuUsd      ? (pintuBatch[coin]       ?? null) : null,
 
           binanceChange24h: binanceData?.change24h ?? null,
           bybitChange24h:   bybitData?.change24h   ?? null,

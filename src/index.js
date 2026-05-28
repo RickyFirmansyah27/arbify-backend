@@ -135,7 +135,18 @@ const runPriceSnapshot = async () => {
         { name: 'indodax',    price: data.indodax_raw ? data.indodax_raw / usdIdrRate : null }, // IDR → USD
         { name: 'reku',       price: data.reku_raw    ? data.reku_raw    / usdIdrRate : null }, // IDR → USD
         { name: 'pintu',      price: data.pintu_raw   ? data.pintu_raw   / usdIdrRate : null }, // IDR → USD
-      ].filter(p => p.price !== null && p.price > 0);
+      ].filter(p => {
+        if (p.price === null || p.price <= 0) return false;
+        // Validate against global reference price (binancePrice)
+        if (p.name !== 'binance' && binancePrice > 0) {
+          const deviation = Math.abs((p.price - binancePrice) / binancePrice);
+          if (deviation > 0.05) {
+            log.warn(`[SNAPSHOT ANOMALY FILTER] Filtered out ${p.name} for ${symbolKey}: price $${p.price.toFixed(4)} vs benchmark Binance $${binancePrice.toFixed(4)} (deviation: ${(deviation * 100).toFixed(2)}%)`);
+            return false;
+          }
+        }
+        return true;
+      });
 
       if (providers.length < 2) continue;
 
@@ -154,10 +165,10 @@ const runPriceSnapshot = async () => {
           binance_price:      data.binance ?? null,
           bybit_price:        data.bybit ?? null,
           gateio_price:       data.gateio ?? null,
-          tokocrypto_price:   data.tokocrypto_raw ?? null,
-          indodax_price:      data.indodax_raw ?? null,
-          reku_price:         data.reku_raw ?? null,
-          pintu_price:        data.pintu_raw ?? null,
+          tokocrypto_price:   providers.find(p => p.name === 'tokocrypto') ? (data.tokocrypto_raw ?? null) : null,
+          indodax_price:      providers.find(p => p.name === 'indodax')    ? (data.indodax_raw ?? null) : null,
+          reku_price:         providers.find(p => p.name === 'reku')       ? (data.reku_raw ?? null) : null,
+          pintu_price:        providers.find(p => p.name === 'pintu')      ? (data.pintu_raw ?? null) : null,
           best_buy_price:     bestBuy.price,
           best_buy_provider:  bestBuy.name,
           best_sell_price:    bestSell.price,

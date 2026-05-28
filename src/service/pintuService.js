@@ -28,7 +28,7 @@ export const FetchPintuBatch = async () => {
 
     const out = {};
     payload.forEach((item) => {
-      if (item && item.pair && item.latestPrice) {
+      if (item && item.pair && item.latestPrice && item.pair.toLowerCase().endsWith('/idr')) {
         // e.g. pair is "btc/idr", extract "btc"
         const coin = item.pair.split('/')[0].toLowerCase();
         out[coin] = parseFloat(item.latestPrice);
