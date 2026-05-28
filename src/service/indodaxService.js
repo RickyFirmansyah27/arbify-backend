@@ -29,7 +29,7 @@ export const FetchIndodaxBatch = async () => {
 
     const out = {};
     _.forOwn(tickers, (tickerData, pair) => {
-      if (tickerData && tickerData.last) {
+      if (tickerData && tickerData.last && pair.endsWith('_idr')) {
         // pair is like "btc_idr", extract "btc"
         const coin = pair.split('_')[0].toLowerCase();
         out[coin] = parseFloat(tickerData.last);

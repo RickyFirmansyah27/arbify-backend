@@ -1,7 +1,14 @@
 import { tokocryptoClient, withRetry } from '../config/axiosClient.js';
 import { Logger } from '../helper/logger.js';
+import { coinConfig, COIN_KEYS } from '../config/coinConfig.js';
 
 const log = Logger.with('TokocryptoService');
+
+// Build a reverse lookup map for fast ticker matching
+const binanceSymbolToCoin = {};
+COIN_KEYS.forEach((coin) => {
+  binanceSymbolToCoin[coinConfig[coin].binance] = coin;
+});
 
 /**
  * Fetch all Tokocrypto coin prices in USDT.
@@ -10,7 +17,7 @@ const log = Logger.with('TokocryptoService');
 export const FetchTokocryptoBatch = async () => {
   try {
     const response = await withRetry(
-      () => tokocryptoClient.get('/market/price'),
+      () => tokocryptoClient.get('/api/v3/ticker/price'),
       {
         maxRetries: 3,
         baseDelayMs: 1000,
@@ -20,18 +27,19 @@ export const FetchTokocryptoBatch = async () => {
       }
     );
 
-    const list = response.data?.data;
+    const list = response.data;
     if (!Array.isArray(list)) {
-      log.warn(`Invalid response format from Tokocrypto batch`);
+      log.warn(`Invalid response format from Tokocrypto batch: expected array`);
       return {};
     }
 
     const out = {};
     list.forEach((item) => {
       if (item && item.symbol && item.price) {
-        // e.g. symbol is "BTC_USDT", extract "btc"
-        const coin = item.symbol.split('_')[0].toLowerCase();
-        out[coin] = parseFloat(item.price);
+        const coin = binanceSymbolToCoin[item.symbol];
+        if (coin) {
+          out[coin] = parseFloat(item.price);
+        }
       }
     });
     return out;

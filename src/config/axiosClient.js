@@ -28,8 +28,8 @@ const binanceBaseURL = binanceRaw || 'https://api.binance.com/api/v3';
 
 const bybitBaseURL = cleanEnvVar(process.env.BYBIT_BASE_URL || 'https://api.bybit.com/v5');
 const gateioBaseURL = cleanEnvVar(process.env.GATEIO_BASE_URL || 'https://api.gateio.ws/api/v4');
-const tokocryptoBaseURL = cleanEnvVar(process.env.TOKOCRYPTO_BASE_URL || 'https://api.tokocrypto.com/open/v1');
-const indodaxBaseURL = cleanEnvVar(process.env.INDODAX_BASE_URL || 'https://api.indodax.com/api');
+const tokocryptoBaseURL = cleanEnvVar(process.env.TOKOCRYPTO_BASE_URL || 'https://www.tokocrypto.site');
+const indodaxBaseURL = cleanEnvVar(process.env.INDODAX_BASE_URL || 'https://indodax.com/api');
 const exchangeRateBaseURL = cleanEnvVar(process.env.EXCHANGERATE_BASE_URL || 'https://open.er-api.com/v6');
 const rekuBaseURL = cleanEnvVar(process.env.REKU_BASE_URL || 'https://api.reku.id/v2');
 const pintuBaseURL = cleanEnvVar(process.env.PINTU_BASE_URL || 'https://api.pintu.co.id/v2');
