@@ -14,14 +14,10 @@ kill_timeout = '10s'
   ALLOW_ORIGIN = '*'
   CACHE_TTL_MS = '30000'
   NODE_ENV = 'production'
-  PORT = '3000'
-
-[[mounts]]
-  source = 'qrypto_data'
-  destination = '/data'
+  PORT = '8080'
 
 [http_service]
-  internal_port = 3000
+  internal_port = 8080
   force_https = true
   auto_stop_machines = 'off'
   auto_start_machines = true

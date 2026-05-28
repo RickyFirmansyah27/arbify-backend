@@ -15,13 +15,13 @@ Accept: application/json
 ###
 
 ### Get Current Market Data (Local Backend Aggregator)
-GET http://localhost:3000/api/market/ticker
+GET http://localhost:8080/api/market/ticker
 Accept: application/json
 
 ###
 
 ### Get Integrations Health Status (Local Backend Health)
-GET http://localhost:3000/api/market/health
+GET http://localhost:8080/api/market/health
 Accept: application/json
 
 ###
@@ -56,13 +56,13 @@ User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML,
 # ─── Tema 4: Rule Engine & Backtester Endpoints ──────────────────────────────
 
 ### Get All Rules (Local Backend)
-GET http://localhost:3000/api/rules
+GET http://localhost:8080/api/rules
 Accept: application/json
 
 ###
 
 ### Create New Price Drop Percent Alert Rule (Local Backend)
-POST http://localhost:3000/api/rules
+POST http://localhost:8080/api/rules
 Content-Type: application/json
 
 {
@@ -76,27 +76,27 @@ Content-Type: application/json
 ###
 
 ### Create New Price Above Alert Rule (Local Backend)
-POST http://localhost:3000/api/rules
+POST http://localhost:8080/api/rules
 Content-Type: application/json
 
 {
-  "name": "ETH Diatas $3000",
+  "name": "ETH Diatas $8080",
   "symbol": "ETHUSDT",
   "rule_type": "PRICE_ABOVE",
-  "threshold": 3000,
+  "threshold": 8080,
   "time_window_hours": 0
 }
 
 ###
 
 ### Get Rule by ID (Local Backend)
-GET http://localhost:3000/api/rules/1
+GET http://localhost:8080/api/rules/1
 Accept: application/json
 
 ###
 
 ### Update Rule (Local Backend)
-PUT http://localhost:3000/api/rules/1
+PUT http://localhost:8080/api/rules/1
 Content-Type: application/json
 
 {
@@ -111,13 +111,13 @@ Content-Type: application/json
 ###
 
 ### Delete Rule (Local Backend)
-DELETE http://localhost:3000/api/rules/2
+DELETE http://localhost:8080/api/rules/2
 Accept: application/json
 
 ###
 
 ### Run Backtest Simulation for Rule (Local Backend)
-POST http://localhost:3000/api/rules/backtest
+POST http://localhost:8080/api/rules/backtest
 Content-Type: application/json
 
 {
@@ -129,7 +129,7 @@ Content-Type: application/json
 ###
 
 ### Run Backtest Simulation via direct POST /api/backtest
-POST http://localhost:3000/api/backtest
+POST http://localhost:8080/api/backtest
 Content-Type: application/json
 
 {

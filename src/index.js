@@ -16,7 +16,7 @@ import { StartTelegramBotPoller, StopTelegramBotPoller } from './service/telegra
 import { InitLiquidationWebSocket, CloseLiquidationWebSocket } from './service/liquidationService.js';
 
 const log = Logger.with('Arbify');
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 8080;
 const factory = createFactory();
 const app = factory.createApp();
 
