@@ -1,11 +1,12 @@
 import { SubscribeToTicks, UnsubscribeFromTicks } from '../service/binanceService.js';
 import { FetchWhaleAlertsLive } from '../service/whaleAlertService.js';
 import { Logger } from '../helper/logger.js';
+import { COIN_KEYS } from '../config/coinConfig.js';
 
 const log = Logger.with('StreamController');
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || '*';
 
-const VALID_SYMBOLS = new Set(['btcusdt', 'ethusdt', 'bnbusdt', 'solusdt']);
+const VALID_SYMBOLS = new Set(COIN_KEYS.map((k) => `${k}usdt`));
 
 export const StreamController = {
   streamTicks: (c) => {
