@@ -20,14 +20,38 @@ const EXCHANGE_FEE = {
   pintu: 0.0029,      // 0.29%
 };
 
-/** PMK-68 Indonesian crypto tax (PPh 0.10% + PPN 0.11%) applied on LOCAL IDR exchanges */
-const IDR_TAX_RATE = 0.0021;
+/** PMK-68 Indonesian crypto tax applied on LOCAL IDR exchanges */
+const IDR_TAX_BUY_RATE = 0.0011;  // PPN 0.11%
+const IDR_TAX_SELL_RATE = 0.0021; // PPh 0.10% + PPN 0.11%
 
-/** BI-FAST interbank transfer fee in IDR */
+/** BI-FAST interbank transfer fee in IDR (for fiat withdrawal) */
 const BIFAST_FEE_IDR = 2500;
 
-/** Estimated on-chain USDT transfer fee (TRON TRC-20 network) */
-const NETWORK_FEE_USDT = 1.5;
+/** Estimated on-chain transfer fee per coin in USD */
+const WITHDRAWAL_FEES_USD = {
+  btc: 15.0,
+  eth: 6.0,
+  sol: 0.02,
+  xrp: 0.1,
+  ada: 0.5,
+  doge: 0.5,
+  shib: 2.0,
+  avax: 0.5,
+  dot: 1.0,
+  link: 2.0,
+  trx: 1.0,
+  ltc: 0.5,
+  near: 0.2,
+  bch: 1.0,
+  uni: 4.0,
+  arb: 0.5,
+  op: 0.5,
+  wld: 0.5,
+  sui: 0.1,
+  bnb: 0.5,
+  usdt: 1.5,
+};
+const DEFAULT_WITHDRAWAL_FEE_USD = 2.0;
 
 /** Exchanges denominated in IDR (Indonesian Rupiah) */
 const IDR_EXCHANGES = new Set(['tokocrypto', 'indodax', 'reku', 'pintu']);
@@ -202,22 +226,36 @@ const calcPairProfit = (coin, buyExchange, buyPriceUSD, sellExchange, sellPriceU
 
   // Fees in USD equivalent
   const buyFeeUSD = capitalUSD * buyFeePct;
-  const sellFeeUSD = capitalUSD * sellFeePct;
+  
+  const grossProfitUSD = capitalUSD * (grossSpreadPct / 100);
+  
+  // Sell fee is based on the value of the asset when sold
+  const sellFeeUSD = (capitalUSD + grossProfitUSD) * sellFeePct;
   const totalFeeUSD = buyFeeUSD + sellFeeUSD;
 
   // Tax: PMK-68 charges are per-transaction at the IDR exchange side.
   // If buying at IDR exchange: PPN 0.11% on buy side.
   // If selling at IDR exchange: PPh 0.10% + PPN 0.11% on sell side.
-  // To avoid double-charging, apply IDR_TAX_RATE (0.21%) once per IDR side in the route.
   const idrBuySide = IDR_EXCHANGES.has(buyExchange);
   const idrSellSide = IDR_EXCHANGES.has(sellExchange);
-  const taxMultiplier = (idrBuySide ? 1 : 0) + (idrSellSide ? 1 : 0);
-  const taxUSD = capitalUSD * IDR_TAX_RATE * taxMultiplier;
+  
+  let taxUSD = 0;
+  if (idrBuySide) {
+    taxUSD += capitalUSD * IDR_TAX_BUY_RATE;
+  }
+  if (idrSellSide) {
+    taxUSD += (capitalUSD + grossProfitUSD) * IDR_TAX_SELL_RATE;
+  }
 
-  // Transfer fee (network or BI-FAST)
-  const transferFeeUSD = isLocalRoute ? BIFAST_FEE_IDR / usdIdrRate : NETWORK_FEE_USDT;
+  // Transfer fee: crypto network withdrawal fee is ALWAYS required to move assets
+  const cryptoWithdrawalFeeUSD = WITHDRAWAL_FEES_USD[coin.toLowerCase()] ?? DEFAULT_WITHDRAWAL_FEE_USD;
+  
+  // If the route involves local exchanges, we also add the BI-FAST fiat withdrawal fee
+  // as part of the total round-trip closing cost.
+  const bifastFeeUSD = isLocalRoute ? (BIFAST_FEE_IDR / usdIdrRate) : 0;
+  
+  const transferFeeUSD = cryptoWithdrawalFeeUSD + bifastFeeUSD;
 
-  const grossProfitUSD = capitalUSD * (grossSpreadPct / 100);
   const netProfitUSD = grossProfitUSD - totalFeeUSD - taxUSD - transferFeeUSD;
   const netProfitPct = capitalUSD > 0 ? (netProfitUSD / capitalUSD) * 100 : 0;
   const netProfitRp = netProfitUSD * usdIdrRate;
