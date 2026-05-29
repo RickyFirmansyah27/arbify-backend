@@ -244,7 +244,7 @@ export const DELETE_TRADE_JOURNAL = `
 export const GET_TRADE_JOURNAL_STATS = `
   SELECT 
     COUNT(*) as total_trades,
-    COALESCE(SUM(capital_idr), 0) as total_capital,
+    COALESCE((SELECT capital_idr FROM trade_journal WHERE user_id = ? ORDER BY executed_at ASC, id ASC LIMIT 1), 0) as total_capital,
     COALESCE(SUM(actual_profit_idr), 0) as total_profit,
     COALESCE(AVG(actual_profit_idr), 0) as avg_profit
   FROM trade_journal
