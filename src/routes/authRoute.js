@@ -2,11 +2,12 @@ import { Hono } from 'hono';
 import { AuthController } from '../controllers/authController.js';
 import { requireAuth, optionalAuth } from '../middleware/authMiddleware.js';
 import { strictRateLimiter } from '../middleware/rateLimiter.js';
+import { gmailOnly } from '../middleware/gmailMiddleware.js';
 
 export const authRoute = new Hono();
 
 // BUG-12 fix: strict 5 req/min limit on sensitive auth endpoints (brute-force protection)
-authRoute.post('/register', strictRateLimiter(), AuthController.register);
+authRoute.post('/register', strictRateLimiter(), gmailOnly, AuthController.register);
 authRoute.post('/login', strictRateLimiter(), AuthController.login);
 authRoute.get('/me', requireAuth, AuthController.me);
 authRoute.post('/upgrade', requireAuth, AuthController.upgrade);

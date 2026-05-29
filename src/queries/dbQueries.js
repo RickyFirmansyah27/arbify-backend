@@ -28,6 +28,7 @@ export const DROP_AND_CREATE_TABLES = `
   CREATE TABLE IF NOT EXISTS users (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     username            TEXT    UNIQUE NOT NULL,
+    email               TEXT    UNIQUE,
     password_hash       TEXT    NOT NULL,
     role                TEXT    NOT NULL DEFAULT 'FREE',
     telegram_chat_id    TEXT,
@@ -81,6 +82,8 @@ export const MIGRATE_ADD_LOCAL_PRICES = [
   `ALTER TABLE price_ticks ADD COLUMN reku_price REAL`,
   `ALTER TABLE price_ticks ADD COLUMN pintu_price REAL`,
   `ALTER TABLE users ADD COLUMN onboarding_completed INTEGER DEFAULT 0`,
+  `ALTER TABLE users ADD COLUMN email TEXT`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email)`,
 ];
 
 export const INSERT_TICK = `
@@ -133,12 +136,16 @@ export const GET_TICKS_FOR_HEATMAP = `
 `;
 
 export const INSERT_USER = `
-  INSERT INTO users (username, password_hash, role, telegram_chat_id, api_key, created_at)
-  VALUES (?, ?, ?, ?, ?, ?)
+  INSERT INTO users (username, email, password_hash, role, telegram_chat_id, api_key, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?)
 `;
 
 export const GET_USER_BY_USERNAME = `
   SELECT * FROM users WHERE username = ?
+`;
+
+export const GET_USER_BY_EMAIL = `
+  SELECT * FROM users WHERE email = ?
 `;
 
 export const GET_USER_BY_ID = `

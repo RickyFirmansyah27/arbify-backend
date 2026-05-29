@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { sign } from 'hono/jwt';
 import { JWT_SECRET, HASH_VERSION } from '../config/authConfig.js';
-import { CreateUser, GetUserByUsername, UpdateUserRole, UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick, UpdateUserOnboardingCompleted } from '../service/dbService.js';
+import { CreateUser, GetUserByUsername, GetUserByEmail, UpdateUserRole, UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick, UpdateUserOnboardingCompleted } from '../service/dbService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../helper/logger.js';
 
@@ -62,24 +62,31 @@ export const VerifyPassword = (password, storedHash) => {
 export const AuthController = {
   register: async (c) => {
     try {
-      const { username, password } = await c.req.json();
-      if (!username || !password) {
-        return BaseResponse(c, 'Username dan password wajib diisi.', 'badRequest');
+      const { username, email, password } = c.get('parsedBody') || await c.req.json();
+      if (!username || !email || !password) {
+        return BaseResponse(c, 'Username, email, dan password wajib diisi.', 'badRequest');
       }
 
       // BUG-13 fix: sanitize username — alphanumeric + underscore only
       const sanitizedUsername = String(username).trim().replace(/[^a-zA-Z0-9_]/g, '');
+      const sanitizedEmail = String(email).trim().toLowerCase();
+
       if (sanitizedUsername.length < 3 || password.length < 6) {
         return BaseResponse(c, 'Username minimal 3 karakter (hanya huruf, angka, underscore), password minimal 6 karakter.', 'badRequest');
       }
 
-      const existing = await GetUserByUsername(sanitizedUsername);
-      if (existing) {
+      const existingUsername = await GetUserByUsername(sanitizedUsername);
+      if (existingUsername) {
         return BaseResponse(c, 'Username sudah terdaftar.', 'badRequest');
       }
 
+      const existingEmail = await GetUserByEmail(sanitizedEmail);
+      if (existingEmail) {
+        return BaseResponse(c, 'Email sudah terdaftar.', 'badRequest');
+      }
+
       const passwordHash = await HashPassword(password);
-      await CreateUser(sanitizedUsername, passwordHash, 'FREE');
+      await CreateUser(sanitizedUsername, sanitizedEmail, passwordHash, 'FREE');
 
       return BaseResponse(c, 'Registrasi berhasil. Silakan login.', 'success');
     } catch (err) {
@@ -92,19 +99,24 @@ export const AuthController = {
     try {
       const { username, password } = await c.req.json();
       if (!username || !password) {
-        return BaseResponse(c, 'Username dan password wajib diisi.', 'badRequest');
+        return BaseResponse(c, 'Username/Email dan password wajib diisi.', 'badRequest');
       }
 
-      const user = await GetUserByUsername(username);
+      const isEmail = username.includes('@');
+      const user = isEmail
+        ? await GetUserByEmail(username.trim().toLowerCase())
+        : await GetUserByUsername(username);
+
       const passwordMatch = user ? await VerifyPassword(password, user.password_hash) : false;
       if (!user || !passwordMatch) {
-        return BaseResponse(c, 'Username atau password salah.', 'badRequest');
+        return BaseResponse(c, 'Username/Email atau password salah.', 'badRequest');
       }
 
       const token = await sign(
         {
           id: user.id,
           username: user.username,
+          email: user.email,
           role: user.role,
           exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24, // 24 hours
         },
@@ -116,6 +128,7 @@ export const AuthController = {
         user: {
           id: user.id,
           username: user.username,
+          email: user.email,
           role: user.role,
           telegram_chat_id: user.telegram_chat_id,
           api_key: user.api_key,
@@ -136,6 +149,7 @@ export const AuthController = {
       const result = {
         id: user.id,
         username: user.username,
+        email: user.email,
         role: user.role,
         telegram_chat_id: user.telegram_chat_id,
         api_key: user.api_key,

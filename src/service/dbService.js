@@ -368,11 +368,11 @@ export const QueryLeaderboardCoins = async (lookbackHours = 24) => {
 
 
 
-export const CreateUser = async (username, passwordHash, role = 'FREE') => {
+export const CreateUser = async (username, email, passwordHash, role = 'FREE') => {
   const created_at = new Date().toISOString();
   return await client.execute({
     sql: QUERIES.INSERT_USER,
-    args: [username, passwordHash, role, null, null, created_at]
+    args: [username, email, passwordHash, role, null, null, created_at]
   });
 };
 
@@ -380,6 +380,14 @@ export const GetUserByUsername = async (username) => {
   const res = await client.execute({
     sql: QUERIES.GET_USER_BY_USERNAME,
     args: [username]
+  });
+  return res.rows[0] || null;
+};
+
+export const GetUserByEmail = async (email) => {
+  const res = await client.execute({
+    sql: QUERIES.GET_USER_BY_EMAIL,
+    args: [email]
   });
   return res.rows[0] || null;
 };

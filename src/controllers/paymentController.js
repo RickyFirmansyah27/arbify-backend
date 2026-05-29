@@ -98,7 +98,7 @@ export const PaymentController = {
   // Receives and processes DOKU payment notification webhook.
   // DOKU docs: https://developers.doku.com/accept-payment/direct-api/snap
   dokuNotify: async (c) => {
-    let rawBody = '';
+    let rawBody;
     try {
       // Read raw body for signature verification (MUST be done before JSON parse)
       rawBody = await c.req.text();
@@ -167,9 +167,8 @@ export const PaymentController = {
       await UpdateUserRole(order.user_id, order.tier);
 
       // Generate API key for ELITE tier
-      let apiKey = null;
       if (order.tier === 'ELITE') {
-        apiKey = 'qr_' + crypto.randomBytes(16).toString('hex');
+        const apiKey = 'qr_' + crypto.randomBytes(16).toString('hex');
         await UpdateUserApiKey(order.user_id, apiKey);
       }
 
