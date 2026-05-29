@@ -142,7 +142,11 @@ export const createDokuCheckout = async ({
       amount:         amount,
       invoice_number: invoiceNumber,
       currency:       'IDR',
+      // callback_url = backend webhook for DOKU to notify payment status
       callback_url:   `${process.env.BACKEND_URL || 'http://localhost:8080'}/api/payment/doku-notify`,
+      // success_return_url = where user is redirected AFTER successful payment
+      success_return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}?payment=success&orderId=${invoiceNumber}`,
+      // callback_url_cancel = where user is redirected if they cancel
       callback_url_cancel: `${process.env.FRONTEND_URL || 'http://localhost:5173'}?payment=cancelled&orderId=${invoiceNumber}`,
       auto_redirect:  true,
     },

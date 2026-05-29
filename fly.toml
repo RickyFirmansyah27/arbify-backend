@@ -11,14 +11,14 @@ kill_timeout = '10s'
 [build]
 
 [env]
-  ALLOW_ORIGIN = 'https://arbify.vercel.app'
+  ALLOW_ORIGIN = 'https://qrypto-frontend.vercel.app'
   CACHE_TTL_MS = '30000'
   NODE_ENV = 'production'
   PORT = '8080'
   BACKEND_URL = 'https://arbify-backend.fly.dev'
-  FRONTEND_URL = 'https://arbify.vercel.app'
-  DOKU_CLIENT_ID = 'BRN-0281-1748466494754'
-  DOKU_SANDBOX = 'false'
+  FRONTEND_URL = 'https://qrypto-frontend.vercel.app'
+  DOKU_CLIENT_ID = 'BRN-0256-1780021260739'
+  DOKU_SANDBOX = 'true'
   # DOKU_SECRET_KEY must be set as Fly.io SECRET (not in env block):
   # fly secrets set DOKU_SECRET_KEY=SK-Tk7RdU0X5SKV5ED1XfVj
 
