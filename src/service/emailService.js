@@ -108,7 +108,7 @@ const sendMail = async ({ to, subject, html }) => {
  */
 export const sendVerificationEmail = async ({ email, username, token }) => {
   const backendUrl = getBackendUrl();
-  const verifyUrl = `${backendUrl}/api/auth/verify-email/${token}`;
+  const verifyUrl = `${backendUrl}/api/auth/verify-email/${token}?email=${encodeURIComponent(email)}`;
 
   const html = emailWrapper(`
     <span class="tag">Verifikasi Email</span>

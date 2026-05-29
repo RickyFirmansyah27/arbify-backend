@@ -295,12 +295,22 @@ export const AuthController = {
 
     try {
       const token = c.req.param('token');
+      const email = c.req.query('email');
+      
       if (!token) {
         return c.redirect(`${frontendUrl}/?verified=invalid`);
       }
 
       const user = await GetUserByVerificationToken(token);
       if (!user) {
+        // Double-click/prefetch resilience: check if user is already verified
+        if (email) {
+          const existingUser = await GetUserByEmail(email.trim().toLowerCase());
+          if (existingUser && existingUser.email_verified) {
+            log.info(`Email client prefetch or re-click detected. User ${existingUser.username} is already verified.`);
+            return c.redirect(`${frontendUrl}/?verified=success&username=${encodeURIComponent(existingUser.username)}`);
+          }
+        }
         return c.redirect(`${frontendUrl}/?verified=invalid`);
       }
 
