@@ -56,6 +56,20 @@ export const DROP_AND_CREATE_TABLES = `
     notes               TEXT,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS orders (
+    order_id    TEXT    PRIMARY KEY,
+    user_id     INTEGER NOT NULL,
+    username    TEXT    NOT NULL,
+    tier        TEXT    NOT NULL,
+    amount      INTEGER NOT NULL,
+    status      TEXT    NOT NULL DEFAULT 'pending',
+    created_at  TEXT    NOT NULL,
+    FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_orders_user_id
+    ON orders(user_id);
 `;
 
 // Safe migration: add local exchange columns and user columns to existing databases.
@@ -226,4 +240,17 @@ export const GET_TRADE_JOURNAL_STATS = `
   WHERE user_id = ?
 `;
 
+// ─── Orders (DOKU Payment) ────────────────────────────────────────────────────
 
+export const CREATE_ORDER = `
+  INSERT INTO orders (order_id, user_id, username, tier, amount, status, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?)
+`;
+
+export const GET_ORDER_BY_ID = `
+  SELECT * FROM orders WHERE order_id = ?
+`;
+
+export const UPDATE_ORDER_STATUS = `
+  UPDATE orders SET status = ? WHERE order_id = ?
+`;

@@ -115,6 +115,26 @@ export const RunMigration = async () => {
   } catch (err) {
     log.warn(`Migration trade_journal failed: ${err.message}`);
   }
+
+  // Create orders table if not exists (for DOKU payment persistence)
+  try {
+    await client.execute(`
+      CREATE TABLE IF NOT EXISTS orders (
+        order_id    TEXT    PRIMARY KEY,
+        user_id     INTEGER NOT NULL,
+        username    TEXT    NOT NULL,
+        tier        TEXT    NOT NULL,
+        amount      INTEGER NOT NULL,
+        status      TEXT    NOT NULL DEFAULT 'pending',
+        created_at  TEXT    NOT NULL,
+        FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+    await client.execute(`CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id)`);
+    log.info('Migration: orders table verified/created.');
+  } catch (err) {
+    log.warn(`Migration orders failed: ${err.message}`);
+  }
 };
 
 
@@ -503,4 +523,43 @@ export const checkDbHealth = async () => {
   } catch {
     return false;
   }
+};
+
+// ─── Orders (DOKU Payment Persistence) ─────────────────────────────────────────
+
+/**
+ * Persist a new payment order to the orders table.
+ * Called BEFORE creating DOKU session to ensure no orphaned payments.
+ * @param {{ orderId: string, userId: number, username: string, tier: string, amount: number, status: string }} data
+ */
+export const CreateOrder = async ({ orderId, userId, username, tier, amount, status }) => {
+  const created_at = new Date().toISOString();
+  return await client.execute({
+    sql:  QUERIES.CREATE_ORDER,
+    args: [orderId, userId, username, tier, amount, status, created_at],
+  });
+};
+
+/**
+ * Retrieve an order by its ID.
+ * @param {string} orderId
+ */
+export const GetOrderById = async (orderId) => {
+  const res = await client.execute({
+    sql:  QUERIES.GET_ORDER_BY_ID,
+    args: [orderId],
+  });
+  return res.rows[0] || null;
+};
+
+/**
+ * Update order status (e.g., 'pending' → 'settled' | 'failed' | 'expired').
+ * @param {string} orderId
+ * @param {string} status
+ */
+export const UpdateOrderStatus = async (orderId, status) => {
+  return await client.execute({
+    sql:  QUERIES.UPDATE_ORDER_STATUS,
+    args: [status, orderId],
+  });
 };
