@@ -17,9 +17,9 @@ const FRONTEND_URL = process.env.FRONTEND_URL || process.env.VITE_FRONTEND_URL |
 // ─── Tier Pricing ─────────────────────────────────────────────────────────────
 
 const PRICES = {
-  STARTER: 99000,
+  STARTER: 75000,
   PRO:     249000,
-  ELITE:   749000,
+  ELITE:   525000,
 };
 
 const TIER_DESCRIPTIONS = {
@@ -108,11 +108,18 @@ export const PaymentController = {
     }
 
     // ── 1. Verify DOKU signature ──────────────────────────────────────────────
-    const headers = c.req.raw.headers;
-    const headersObj = {};
-    headers.forEach((value, key) => { headersObj[key.toLowerCase()] = value; });
+    const isProduction = process.env.NODE_ENV === 'production';
+    let isValid = true;
 
-    const isValid = verifyDokuWebhookSignature(headersObj, rawBody);
+    if (isProduction) {
+      const headers = c.req.raw.headers;
+      const headersObj = {};
+      headers.forEach((value, key) => { headersObj[key.toLowerCase()] = value; });
+      isValid = verifyDokuWebhookSignature(headersObj, rawBody);
+    } else {
+      log.info('[DOKU Webhook] [DEV MODE] Bypassing signature verification');
+    }
+
     if (!isValid) {
       log.warn('[DOKU Webhook] ⚠️ Signature verification FAILED — possible spoofed notification. Rejecting.');
       // Return 200 to prevent DOKU from resending (idempotency),
@@ -215,4 +222,5 @@ export const PaymentController = {
       return BaseResponse(c, 'Terjadi kesalahan saat mengambil status order.', 'internalServerError');
     }
   },
+
 };

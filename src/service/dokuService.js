@@ -56,15 +56,15 @@ const CHECKOUT_PATH = '/checkout/v1/payment';
  */
 export const generateDokuSignature = (requestId, timestamp, path, body = null) => {
   let rawSignature = `Client-Id:${DOKU_CLIENT_ID}\n`;
-  rawSignature    += `Request-Id:${requestId}\n`;
-  rawSignature    += `Request-Timestamp:${timestamp}\n`;
-  rawSignature    += `Request-Target:${path}`;
+  rawSignature += `Request-Id:${requestId}\n`;
+  rawSignature += `Request-Timestamp:${timestamp}\n`;
+  rawSignature += `Request-Target:${path}`;
 
   if (body !== null) {
     // Digest = Base64( SHA-256( JSON body ) )
     const bodyStr = JSON.stringify(body);
-    const digest  = crypto.createHash('sha256').update(bodyStr).digest('base64');
-    rawSignature  += `\nDigest:${digest}`;
+    const digest = crypto.createHash('sha256').update(bodyStr).digest('base64');
+    rawSignature += `\nDigest:${digest}`;
   }
 
   const hmac = crypto
@@ -88,10 +88,10 @@ export const generateDokuSignature = (requestId, timestamp, path, body = null) =
  */
 export const verifyDokuWebhookSignature = (headers, rawBody) => {
   try {
-    const clientId   = headers['client-id']         || headers['Client-Id'];
-    const requestId  = headers['request-id']        || headers['Request-Id'];
-    const timestamp  = headers['request-timestamp'] || headers['Request-Timestamp'];
-    const signature  = headers['signature']         || headers['Signature'];
+    const clientId = headers['client-id'] || headers['Client-Id'];
+    const requestId = headers['request-id'] || headers['Request-Id'];
+    const timestamp = headers['request-timestamp'] || headers['Request-Timestamp'];
+    const signature = headers['signature'] || headers['Signature'];
 
     if (!clientId || !requestId || !timestamp || !signature) {
       log.warn('[DOKU Webhook] Missing required security headers');
@@ -102,10 +102,10 @@ export const verifyDokuWebhookSignature = (headers, rawBody) => {
     const digest = crypto.createHash('sha256').update(rawBody).digest('base64');
 
     let rawSignature = `Client-Id:${clientId}\n`;
-    rawSignature    += `Request-Id:${requestId}\n`;
-    rawSignature    += `Request-Timestamp:${timestamp}\n`;
-    rawSignature    += `Request-Target:/payment/v1/notification\n`;
-    rawSignature    += `Digest:${digest}`;
+    rawSignature += `Request-Id:${requestId}\n`;
+    rawSignature += `Request-Timestamp:${timestamp}\n`;
+    rawSignature += `Request-Target:/payment/v1/notification\n`;
+    rawSignature += `Digest:${digest}`;
 
     const expectedHmac = crypto
       .createHmac('sha256', DOKU_SECRET_KEY)
@@ -115,8 +115,8 @@ export const verifyDokuWebhookSignature = (headers, rawBody) => {
     const expectedSignature = `HMACSHA256=${expectedHmac}`;
 
     // Constant-time comparison to prevent timing attacks
-    const sigBuf  = Buffer.from(signature);
-    const expBuf  = Buffer.from(expectedSignature);
+    const sigBuf = Buffer.from(signature);
+    const expBuf = Buffer.from(expectedSignature);
 
     if (sigBuf.length !== expBuf.length) {
       log.warn('[DOKU Webhook] Signature length mismatch — possible tampered payload');
@@ -155,34 +155,30 @@ export const createDokuCheckout = async ({
     throw new Error('DOKU credentials (DOKU_CLIENT_ID, DOKU_SECRET_KEY) are not configured.');
   }
 
-  const requestId  = crypto.randomUUID();
-  const timestamp  = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'); // strip ms
+  const requestId = crypto.randomUUID();
+  const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'); // strip ms
 
   const body = {
     order: {
-      amount:         amount,
+      amount: amount,
       invoice_number: invoiceNumber,
-      currency:       'IDR',
-      // callback_url = backend webhook for DOKU to notify payment status
-      callback_url:   `${BACKEND_URL}/api/payment/doku-notify`,
-      // success_return_url = where user is redirected AFTER successful payment
-      success_return_url: `${FRONTEND_URL}?payment=success&orderId=${invoiceNumber}`,
-      // callback_url_cancel = where user is redirected if they cancel
+      currency: 'IDR',
+      callback_url: `${FRONTEND_URL}?payment=success&orderId=${invoiceNumber}`,
       callback_url_cancel: `${FRONTEND_URL}?payment=cancelled&orderId=${invoiceNumber}`,
-      auto_redirect:  true,
+      auto_redirect: true,
     },
     payment: {
       payment_due_date: paymentDueMin,
     },
     customer: {
-      name:  customer.name  || 'Arbify User',
+      name: customer.name || 'Arbify User',
       email: customer.email || 'user@arbify.id',
     },
     additional_info: {
       item_details: [
         {
-          name:     description,
-          price:    amount,
+          name: description,
+          price: amount,
           quantity: 1,
         },
       ],
@@ -199,11 +195,11 @@ export const createDokuCheckout = async ({
   const response = await fetch(url, {
     method: 'POST',
     headers: {
-      'Content-Type':      'application/json',
-      'Client-Id':         DOKU_CLIENT_ID,
-      'Request-Id':        requestId,
+      'Content-Type': 'application/json',
+      'Client-Id': DOKU_CLIENT_ID,
+      'Request-Id': requestId,
       'Request-Timestamp': timestamp,
-      'Signature':         signature,
+      'Signature': signature,
     },
     body: JSON.stringify(body),
   });
@@ -225,9 +221,9 @@ export const createDokuCheckout = async ({
   log.info(`[DOKU] Checkout created successfully | URL: ${paymentUrl}`);
 
   return {
-    payment_url:    paymentUrl,
+    payment_url: paymentUrl,
     invoice_number: invoiceNumber,
-    request_id:     requestId,
-    env:            DOKU_IS_SANDBOX ? 'sandbox' : 'production',
+    request_id: requestId,
+    env: DOKU_IS_SANDBOX ? 'sandbox' : 'production',
   };
 };
