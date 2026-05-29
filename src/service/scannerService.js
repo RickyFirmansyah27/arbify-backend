@@ -27,31 +27,82 @@ const IDR_TAX_SELL_RATE = 0.0021; // PPh 0.10% + PPN 0.11%
 /** BI-FAST interbank transfer fee in IDR (for fiat withdrawal) */
 const BIFAST_FEE_IDR = 2500;
 
-/** Estimated on-chain transfer fee per coin in USD */
+/** Estimated on-chain transfer fee per coin in USD.
+ * Sumber: Binance/Bybit withdrawal fee aktual (diperbarui 2026-05).
+ * Koin yang tidak terdaftar di sini akan menggunakan DEFAULT_WITHDRAWAL_FEE_USD.
+ *
+ * Catatan penting untuk akurasi:
+ * - Fee ini adalah biaya WITHDRAWAL dari exchange, bukan gas fee on-chain
+ * - Tiap exchange bisa berbeda sedikit; nilai ini adalah rata-rata konservatif
+ * - Perbarui secara berkala karena fee berubah mengikuti kondisi jaringan
+ */
 const WITHDRAWAL_FEES_USD = {
-  btc: 15.0,
-  eth: 6.0,
-  sol: 0.02,
-  xrp: 0.1,
-  ada: 0.5,
-  doge: 0.5,
-  shib: 2.0,
-  avax: 0.5,
-  dot: 1.0,
-  link: 2.0,
-  trx: 1.0,
-  ltc: 0.5,
-  near: 0.2,
-  bch: 1.0,
-  uni: 4.0,
-  arb: 0.5,
-  op: 0.5,
-  wld: 0.5,
-  sui: 0.1,
-  bnb: 0.5,
-  usdt: 1.5,
+  // ── Tier 1 — High Liquidity ───────────────────────────────────────────
+  btc:   15.0,  // Bitcoin (BTC Native) — mahal karena block space premium
+  eth:    6.0,  // Ethereum (ERC-20) — gas fee fluktuatif, estimasi konservatif
+  bnb:    0.3,  // BNB Smart Chain — fee sangat murah
+
+  // ── Tier 2 — Major Altcoins ───────────────────────────────────────────
+  sol:    0.02, // Solana — hampir gratis (<$0.01 actual, exchange markup)
+  xrp:    0.1,  // XRP Ledger — sangat murah
+  ada:    0.5,  // Cardano — biaya nominal
+  doge:   0.5,  // Dogecoin — murah
+  avax:   0.5,  // Avalanche C-Chain
+  dot:    0.15, // Polkadot — murah di native chain
+  trx:    0.8,  // TRON — energy-based, biaya rendah tapi ada bandwidth
+  ltc:    0.5,  // Litecoin
+  bch:    0.8,  // Bitcoin Cash
+  near:   0.1,  // NEAR Protocol — sangat murah
+  link:   2.0,  // Chainlink (ERC-20) — ikut gas Ethereum
+  uni:    4.0,  // Uniswap (ERC-20) — gas Ethereum lebih tinggi untuk DeFi token
+  shib:   2.5,  // Shiba Inu (ERC-20) — gas Ethereum
+  atom:   0.3,  // Cosmos IBC — murah
+
+  // ── DeFi / L2 ─────────────────────────────────────────────────────────
+  aave:   4.0,  // Aave (ERC-20)
+  crv:    3.0,  // Curve (ERC-20)
+  mkr:    5.0,  // Maker (ERC-20) — harga MKR tinggi, fee nominal tapi besar
+  snx:    3.0,  // Synthetix (ERC-20)
+  ldo:    2.5,  // Lido DAO (ERC-20)
+  arb:    0.5,  // Arbitrum — L2, murah
+  op:     0.5,  // Optimism — L2, murah
+  grt:    1.5,  // The Graph (ERC-20)
+
+  // ── Gaming / Metaverse ────────────────────────────────────────────────
+  axs:    0.5,  // Axie Infinity (Ronin Network)
+  sand:   2.0,  // The Sandbox (ERC-20)
+  mana:   2.0,  // Decentraland (ERC-20)
+  chz:    1.0,  // Chiliz (CHZ Chain / ERC-20)
+  ape:    2.0,  // ApeCoin (ERC-20)
+  gala:   1.5,  // Gala Games (ERC-20 / Gala Chain)
+  imx:    0.5,  // Immutable X — L2 Ethereum
+  flow:   0.3,  // Flow Blockchain — murah
+
+  // ── Newer / Alt-L1 ────────────────────────────────────────────────────
+  sui:    0.05, // Sui Network — sangat murah (native gas)
+  apt:    0.05, // Aptos — sangat murah (native gas)
+  tia:    0.05, // Celestia — native chain, sangat murah (<$0.01 actual)
+  sei:    0.1,  // Sei Network — fast finality, murah
+  inj:    0.2,  // Injective — Cosmos-based, murah
+  wld:    1.0,  // Worldcoin (ERC-20 / OP chain)
+  rune:   0.8,  // THORChain — native RUNE
+
+  // ── Infrastructure / Oracle ───────────────────────────────────────────
+  fil:    0.2,  // Filecoin — native FIL chain
+  theta:  1.0,  // Theta Network — native chain
+  algo:   0.2,  // Algorand — sangat murah
+  vet:    3.0,  // VeChain (VTHO energy, mahal di exchange)
+  stx:    0.5,  // Stacks — Bitcoin L2
+  rndr:   1.5,  // Render (ERC-20 / Solana)
+  egld:   0.1,  // MultiversX (EGLD) — murah
+  eos:    0.5,  // EOS Network — murah
+
+  // ── AI / Other ────────────────────────────────────────────────────────
+  ftm:    0.2,  // Fantom (FTM) — sangat murah
+  jasmy:  1.5,  // JasmyCoin (ERC-20)
+  usdt:   1.5,  // Tether (TRC-20 paling murah, tapi exchange bervariasi)
 };
-const DEFAULT_WITHDRAWAL_FEE_USD = 2.0;
+const DEFAULT_WITHDRAWAL_FEE_USD = 2.0; // fallback jika koin belum terdaftar
 
 /** Exchanges denominated in IDR (Indonesian Rupiah) */
 const IDR_EXCHANGES = new Set(['tokocrypto', 'indodax', 'reku', 'pintu']);
@@ -152,8 +203,16 @@ const calcSmartScore = (op, now) => {
   const ageSeconds = (now - detectionTimestamps.get(key)) / 1000;
   const timeComponent = Math.max(1, 10 - Math.floor(ageSeconds / 10));
 
-  const totalScore = Math.round(netProfitComponent + stabilityComponent + liquidityComponent + routeComponent + timeComponent);
-  const score = Math.min(100, Math.max(0, totalScore));
+  const rawScore = Math.round(netProfitComponent + stabilityComponent + liquidityComponent + routeComponent + timeComponent);
+
+  // FIX A: Cap score ke max 49 jika opportunity tidak profitable.
+  // Ini mencegah label EXCELLENT/GOOD (≥60) untuk peluang yang merugi.
+  // Trader tidak boleh dibingungkan oleh score tinggi pada rute yang tidak menguntungkan.
+  // Threshold: EXCELLENT ≥ 80 | GOOD ≥ 60 | FAIR ≥ 40 | WEAK < 40
+  // Unprofitable → max FAIR (49) agar user tahu ada potensi spread tapi belum feasible.
+  const score = op.isProfitable
+    ? Math.min(100, Math.max(0, rawScore))
+    : Math.min(49, Math.max(0, rawScore));   // cap: tidak bisa ≥ GOOD jika rugi
 
   let scoreCategory = 'WEAK';
   if (score >= 80) scoreCategory = 'EXCELLENT';
