@@ -1,7 +1,13 @@
 import crypto from 'crypto';
 import { sign } from 'hono/jwt';
 import { JWT_SECRET, HASH_VERSION } from '../config/authConfig.js';
-import { CreateUser, GetUserByUsername, GetUserByEmail, UpdateUserRole, UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick, UpdateUserOnboardingCompleted } from '../service/dbService.js';
+import {
+  CreateUser, GetUserByUsername, GetUserByEmail, UpdateUserRole,
+  UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick,
+  UpdateUserOnboardingCompleted,
+  SetEmailVerificationToken, GetUserByVerificationToken, MarkEmailVerified,
+} from '../service/dbService.js';
+import { sendVerificationEmail } from '../service/emailService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../helper/logger.js';
 
@@ -86,9 +92,25 @@ export const AuthController = {
       }
 
       const passwordHash = await HashPassword(password);
-      await CreateUser(sanitizedUsername, sanitizedEmail, passwordHash, 'FREE');
+      const newUser = await CreateUser(sanitizedUsername, sanitizedEmail, passwordHash, 'FREE');
 
-      return BaseResponse(c, 'Registrasi berhasil. Silakan login.', 'success');
+      // Generate 24-hour email verification token
+      const token = crypto.randomBytes(32).toString('hex');
+      const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+      // Get the newly-created user's ID (libsql returns lastInsertRowid)
+      const userId = Number(newUser.lastInsertRowid);
+      await SetEmailVerificationToken(userId, token, expires);
+
+      // Send verification email (non-blocking — we don't fail registration if email fails)
+      sendVerificationEmail({ email: sanitizedEmail, username: sanitizedUsername, token })
+        .catch(err => log.error(`Verification email send failed for ${sanitizedUsername}: ${err.message}`));
+
+      return BaseResponse(
+        c,
+        'Registrasi berhasil! Cek email Gmail Anda untuk memverifikasi akun sebelum login.',
+        'success'
+      );
     } catch (err) {
       log.error(`Register error for user attempt: ${err.message}`);
       return BaseResponse(c, 'Terjadi kesalahan saat registrasi.', 'internalServerError');
@@ -112,6 +134,15 @@ export const AuthController = {
         return BaseResponse(c, 'Username/Email atau password salah.', 'badRequest');
       }
 
+      // Block login if email not yet verified (skip for owner account)
+      if (!user.email_verified && user.username !== 'owner') {
+        return BaseResponse(
+          c,
+          'Email Anda belum diverifikasi. Cek kotak masuk Gmail Anda dan klik link verifikasi yang kami kirimkan saat registrasi.',
+          'forbidden'
+        );
+      }
+
       const token = await sign(
         {
           id: user.id,
@@ -130,6 +161,7 @@ export const AuthController = {
           username: user.username,
           email: user.email,
           role: user.role,
+          email_verified: !!user.email_verified,
           telegram_chat_id: user.telegram_chat_id,
           api_key: user.api_key,
           onboarding_completed: user.onboarding_completed ?? 0,
@@ -151,6 +183,7 @@ export const AuthController = {
         username: user.username,
         email: user.email,
         role: user.role,
+        email_verified: !!user.email_verified,
         telegram_chat_id: user.telegram_chat_id,
         api_key: user.api_key,
         onboarding_completed: user.onboarding_completed ?? 0,
@@ -247,6 +280,45 @@ export const AuthController = {
       return BaseResponse(c, 'Onboarding ditandai selesai.', 'success', { onboarding_completed: 1 });
     } catch (err) {
       return BaseResponse(c, 'Gagal memperbarui status onboarding.', 'internalServerError');
+    }
+  },
+
+  /**
+   * GET /api/auth/verify-email/:token
+   * Validates the token, marks the user's email as verified,
+   * then redirects the browser to the frontend with a query-param.
+   */
+  verifyEmail: async (c) => {
+    const frontendUrl = process.env.NODE_ENV === 'production'
+      ? (process.env.FRONTEND_URL_PROD || 'https://arbify-frontend.vercel.app')
+      : (process.env.FRONTEND_URL_DEV  || 'http://localhost:5173');
+
+    try {
+      const token = c.req.param('token');
+      if (!token) {
+        return c.redirect(`${frontendUrl}/?verified=invalid`);
+      }
+
+      const user = await GetUserByVerificationToken(token);
+      if (!user) {
+        return c.redirect(`${frontendUrl}/?verified=invalid`);
+      }
+
+      // Check expiry
+      const expires = new Date(user.email_verification_expires);
+      if (Date.now() > expires.getTime()) {
+        log.warn(`Expired verification token used by user ${user.username}`);
+        return c.redirect(`${frontendUrl}/?verified=expired`);
+      }
+
+      // Mark verified
+      await MarkEmailVerified(user.id);
+      log.info(`Email verified for user ${user.username} (${user.email})`);
+
+      return c.redirect(`${frontendUrl}/?verified=success&username=${encodeURIComponent(user.username)}`);
+    } catch (err) {
+      log.error(`verifyEmail error: ${err.message}`);
+      return c.redirect(`${frontendUrl}/?verified=error`);
     }
   },
 };

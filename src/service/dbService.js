@@ -571,3 +571,41 @@ export const UpdateOrderStatus = async (orderId, status) => {
     args: [status, orderId],
   });
 };
+
+// ─── Email Verification ────────────────────────────────────────────────────────
+
+/**
+ * Save a verification token + expiry for a user.
+ * @param {number} userId
+ * @param {string} token
+ * @param {string} expiresAt  ISO string
+ */
+export const SetEmailVerificationToken = async (userId, token, expiresAt) => {
+  return await client.execute({
+    sql:  QUERIES.SET_EMAIL_VERIFICATION_TOKEN,
+    args: [token, expiresAt, userId],
+  });
+};
+
+/**
+ * Look up a user by their pending verification token.
+ * @param {string} token
+ */
+export const GetUserByVerificationToken = async (token) => {
+  const res = await client.execute({
+    sql:  QUERIES.GET_USER_BY_VERIFICATION_TOKEN,
+    args: [token],
+  });
+  return res.rows[0] || null;
+};
+
+/**
+ * Mark a user's email as verified and clear the token fields.
+ * @param {number} userId
+ */
+export const MarkEmailVerified = async (userId) => {
+  return await client.execute({
+    sql:  QUERIES.MARK_EMAIL_VERIFIED,
+    args: [userId],
+  });
+};

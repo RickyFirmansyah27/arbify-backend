@@ -15,6 +15,7 @@ import { SyncHistoricalData } from './service/historicalService.js';
 import { StartSpreadScanner } from './service/scannerService.js';
 import { StartTelegramBotPoller, StopTelegramBotPoller } from './service/telegramService.js';
 import { InitLiquidationWebSocket, CloseLiquidationWebSocket } from './service/liquidationService.js';
+import { verifySmtpConnection } from './service/emailService.js';
 
 const log = Logger.with('Arbify');
 const PORT = process.env.PORT || 8080;
@@ -29,6 +30,10 @@ if (!process.env.JWT_SECRET) {
 if (!process.env.ALLOW_ORIGIN) {
   log.warn('⚠️  [SECURITY] ALLOW_ORIGIN is not set — CORS is open to all origins (*).');
   log.warn('⚠️  [SECURITY] Set ALLOW_ORIGIN to your frontend URL before going live!');
+}
+if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+  log.warn('⚠️  [EMAIL] SMTP_USER or SMTP_PASS not set — email verification will not work!');
+  log.warn('⚠️  [EMAIL] Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS in .env');
 }
 
 app.use('*', cors({
@@ -69,6 +74,9 @@ InitBinanceWebSocket();
 InitBybitWebSocket();
 StartTelegramBotPoller();
 InitLiquidationWebSocket();
+
+// Verify SMTP connectivity on startup (non-blocking)
+verifySmtpConnection();
 
 // Start the spread matrix scanner (reads from memory — no HTTP cost)
 globalThis.setTimeout(() => {

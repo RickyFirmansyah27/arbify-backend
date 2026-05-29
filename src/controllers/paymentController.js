@@ -5,9 +5,11 @@ import {
   UpdateUserApiKey,
   CreateOrder,
   GetOrderById,
+  GetUserById,
   UpdateOrderStatus,
 } from '../service/dbService.js';
 import { createDokuCheckout, verifyDokuWebhookSignature } from '../service/dokuService.js';
+import { sendUpgradeConfirmationEmail } from '../service/emailService.js';
 import { Logger } from '../helper/logger.js';
 
 const log = Logger.with('PaymentController');
@@ -67,7 +69,8 @@ export const PaymentController = {
         description,
         customer: {
           name:  user.username,
-          email: `${user.username}@arbify.id`,
+          // Use real user email so DOKU receipt reaches the actual user
+          email: user.email || `${user.username}@arbify.id`,
         },
         paymentDueMin: 1440, // 24 hours
       });
@@ -174,6 +177,20 @@ export const PaymentController = {
 
       // Mark order as settled
       await UpdateOrderStatus(orderId, 'settled');
+
+      // Send upgrade confirmation email (non-blocking)
+      GetUserById(order.user_id)
+        .then(user => {
+          if (user?.email) {
+            return sendUpgradeConfirmationEmail({
+              email:    user.email,
+              username: order.username,
+              tier:     order.tier,
+              orderId,
+            });
+          }
+        })
+        .catch(err => log.warn(`Upgrade email failed for ${order.username}: ${err.message}`));
 
       log.info(`✅ [DOKU Webhook] Payment SUCCESS | User: ${order.username} | Tier: ${order.tier} | OrderId: ${orderId}`);
 

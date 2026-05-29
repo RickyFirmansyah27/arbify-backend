@@ -84,6 +84,10 @@ export const MIGRATE_ADD_LOCAL_PRICES = [
   `ALTER TABLE users ADD COLUMN onboarding_completed INTEGER DEFAULT 0`,
   `ALTER TABLE users ADD COLUMN email TEXT`,
   `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email)`,
+  // Email verification columns (migration M2)
+  `ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0`,
+  `ALTER TABLE users ADD COLUMN email_verification_token TEXT`,
+  `ALTER TABLE users ADD COLUMN email_verification_expires TEXT`,
 ];
 
 export const INSERT_TICK = `
@@ -260,4 +264,26 @@ export const GET_ORDER_BY_ID = `
 
 export const UPDATE_ORDER_STATUS = `
   UPDATE orders SET status = ? WHERE order_id = ?
+`;
+
+// ─── Email Verification ───────────────────────────────────────────────────────
+
+export const SET_EMAIL_VERIFICATION_TOKEN = `
+  UPDATE users
+  SET email_verification_token = ?,
+      email_verification_expires = ?,
+      email_verified = 0
+  WHERE id = ?
+`;
+
+export const GET_USER_BY_VERIFICATION_TOKEN = `
+  SELECT * FROM users WHERE email_verification_token = ?
+`;
+
+export const MARK_EMAIL_VERIFIED = `
+  UPDATE users
+  SET email_verified = 1,
+      email_verification_token = NULL,
+      email_verification_expires = NULL
+  WHERE id = ?
 `;

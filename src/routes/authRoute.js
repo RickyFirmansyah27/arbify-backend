@@ -16,3 +16,5 @@ authRoute.post('/apikey', requireAuth, AuthController.generateApiKey);
 authRoute.post('/click', optionalAuth, AuthController.logClick);
 authRoute.post('/onboarding-complete', requireAuth, AuthController.completeOnboarding);
 
+// Email verification — public GET route (user clicks link from email)
+authRoute.get('/verify-email/:token', AuthController.verifyEmail);
