@@ -84,14 +84,15 @@ export const generateDokuSignature = (requestId, timestamp, path, body = null) =
  *
  * @param {object} headers  - Incoming request headers
  * @param {string} rawBody  - Raw JSON string of the notification body
+ * @param {string} targetPath - Merchant notification path e.g. "/api/payment/doku-notify"
  * @returns {boolean}
  */
-export const verifyDokuWebhookSignature = (headers, rawBody) => {
+export const verifyDokuWebhookSignature = (headers, rawBody, targetPath = '/api/payment/doku-notify') => {
   try {
     const clientId = headers['client-id'] || headers['Client-Id'];
     const requestId = headers['request-id'] || headers['Request-Id'];
     const timestamp = headers['request-timestamp'] || headers['Request-Timestamp'];
-    const signature = headers['signature'] || headers['Signature'];
+    const signature = (headers['signature'] || headers['Signature'] || '').trim();
 
     if (!clientId || !requestId || !timestamp || !signature) {
       log.warn('[DOKU Webhook] Missing required security headers');
@@ -104,7 +105,7 @@ export const verifyDokuWebhookSignature = (headers, rawBody) => {
     let rawSignature = `Client-Id:${clientId}\n`;
     rawSignature += `Request-Id:${requestId}\n`;
     rawSignature += `Request-Timestamp:${timestamp}\n`;
-    rawSignature += `Request-Target:/payment/v1/notification\n`;
+    rawSignature += `Request-Target:${targetPath}\n`;
     rawSignature += `Digest:${digest}`;
 
     const expectedHmac = crypto
@@ -119,7 +120,7 @@ export const verifyDokuWebhookSignature = (headers, rawBody) => {
     const expBuf = Buffer.from(expectedSignature);
 
     if (sigBuf.length !== expBuf.length) {
-      log.warn('[DOKU Webhook] Signature length mismatch — possible tampered payload');
+      log.warn(`[DOKU Webhook] Signature length mismatch — Received: ${sigBuf.length}, Expected: ${expBuf.length}`);
       return false;
     }
 

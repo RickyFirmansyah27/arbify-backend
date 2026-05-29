@@ -118,7 +118,7 @@ export const PaymentController = {
       const headers = c.req.raw.headers;
       const headersObj = {};
       headers.forEach((value, key) => { headersObj[key.toLowerCase()] = value; });
-      isValid = verifyDokuWebhookSignature(headersObj, rawBody);
+      isValid = verifyDokuWebhookSignature(headersObj, rawBody, c.req.path);
     } else {
       log.info('[DOKU Webhook] [DEV MODE] Bypassing signature verification');
     }
