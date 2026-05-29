@@ -29,7 +29,12 @@ export const FetchRekuBatch = async () => {
     const out = {};
     list.forEach((item) => {
       if (item && item.cd && item.c) {
-        out[item.cd.toLowerCase()] = parseFloat(item.c);
+        const val = parseFloat(item.c);
+        out[item.cd.toLowerCase()] = {
+          price: val,
+          bid:   val,
+          ask:   val
+        };
       }
     });
     return out;
@@ -48,7 +53,7 @@ export const FetchRekuBatch = async () => {
 export const FetchRekuPrice = async (coin) => {
   try {
     const prices = await FetchRekuBatch();
-    return prices[coin.toLowerCase()] ?? null;
+    return prices[coin.toLowerCase()]?.price ?? null;
   } catch (error) {
     const err = /** @type {any} */ (error);
     log.warn(`Failed to fetch Reku price for ${coin} | ${err.message}`);

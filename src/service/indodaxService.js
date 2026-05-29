@@ -32,7 +32,11 @@ export const FetchIndodaxBatch = async () => {
       if (tickerData && tickerData.last && pair.endsWith('_idr')) {
         // pair is like "btc_idr", extract "btc"
         const coin = pair.split('_')[0].toLowerCase();
-        out[coin] = parseFloat(tickerData.last);
+        out[coin] = {
+          price: parseFloat(tickerData.last),
+          bid:   parseFloat(tickerData.buy ?? tickerData.last),
+          ask:   parseFloat(tickerData.sell ?? tickerData.last)
+        };
       }
     });
     return out;
@@ -51,7 +55,7 @@ export const FetchIndodaxBatch = async () => {
 export const FetchIndodaxPrice = async (coin) => {
   try {
     const prices = await FetchIndodaxBatch();
-    return prices[coin.toLowerCase()] ?? null;
+    return prices[coin.toLowerCase()]?.price ?? null;
   } catch (error) {
     const err = /** @type {any} */ (error);
     log.warn(`Failed to fetch Indodax price for ${coin} | ${err.message}`);

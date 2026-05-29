@@ -17,7 +17,7 @@ COIN_KEYS.forEach((coin) => {
 export const FetchTokocryptoBatch = async () => {
   try {
     const response = await withRetry(
-      () => tokocryptoClient.get('/api/v3/ticker/price'),
+      () => tokocryptoClient.get('/api/v3/ticker/bookTicker'),
       {
         maxRetries: 3,
         baseDelayMs: 1000,
@@ -35,10 +35,16 @@ export const FetchTokocryptoBatch = async () => {
 
     const out = {};
     list.forEach((item) => {
-      if (item && item.symbol && item.price) {
+      if (item && item.symbol && item.bidPrice && item.askPrice) {
         const coin = binanceSymbolToCoin[item.symbol];
         if (coin) {
-          out[coin] = parseFloat(item.price);
+          const bid = parseFloat(item.bidPrice);
+          const ask = parseFloat(item.askPrice);
+          out[coin] = {
+            price: (bid + ask) / 2,
+            bid,
+            ask
+          };
         }
       }
     });
@@ -58,7 +64,7 @@ export const FetchTokocryptoBatch = async () => {
 export const FetchTokocryptoPrice = async (coin) => {
   try {
     const prices = await FetchTokocryptoBatch();
-    return prices[coin.toLowerCase()] ?? null;
+    return prices[coin.toLowerCase()]?.price ?? null;
   } catch (error) {
     const err = /** @type {any} */ (error);
     log.warn(`Failed to fetch Tokocrypto price for ${coin} | ${err.message}`);

@@ -62,13 +62,13 @@ const IDR_EXCHANGES = new Set(['tokocrypto', 'indodax', 'reku', 'pintu']);
  * Update dengan ref code resmi setelah pendaftaran affiliate di masing-masing bursa.
  */
 const AFFILIATE_LINKS = {
-  binance: 'https://accounts.binance.com/register',
-  bybit: 'https://www.bybit.com/register',
-  gateio: 'https://www.gate.io/signup',
-  tokocrypto: 'https://www.tokocrypto.com/account/signup',
-  indodax: 'https://indodax.com',
-  reku: 'https://reku.id',
-  pintu: 'https://pintu.co.id',
+  binance: 'https://accounts.binance.com/register?ref=ARBIFY',
+  bybit: 'https://www.bybit.com/register?affi=ARBIFY',
+  gateio: 'https://www.gate.io/signup?aff=ARBIFY',
+  tokocrypto: 'https://www.tokocrypto.com/account/signup?ref=ARBIFYID',
+  indodax: 'https://indodax.com/ref/ArbifyIndo/1',
+  reku: 'https://reku.id/ref/arbify',
+  pintu: 'https://pintu.co.id/referral/ARBIFY',
 };
 
 // ─── In-Memory Cache ──────────────────────────────────────────────────────────
@@ -313,12 +313,15 @@ export const RunSpreadScan = async () => {
     const coin = symbolKey.replace('usdt', '');
 
     _.forEach(EXCHANGES, (buyEx) => {
-      const buyPrice = coinData[buyEx];
+      // Executable Buy side: Buy at the Best Ask (lowest ask offer)
+      const buyPrice = coinData[`${buyEx}_ask`] ?? coinData[buyEx];
       if (!buyPrice || buyPrice <= 0) return;
 
       _.forEach(EXCHANGES, (sellEx) => {
         if (buyEx === sellEx) return; // skip same-exchange
-        const sellPrice = coinData[sellEx];
+        
+        // Executable Sell side: Sell at the Best Bid (highest buy offer)
+        const sellPrice = coinData[`${sellEx}_bid`] ?? coinData[sellEx];
         if (!sellPrice || sellPrice <= 0) return;
 
         const opportunity = calcPairProfit(
@@ -338,7 +341,10 @@ export const RunSpreadScan = async () => {
           const scoreData = calcSmartScore(opportunity, scanTimestamp);
           Object.assign(opportunity, scoreData);
 
-          matrix.push(opportunity);
+          // STALE SIGNAL FILTER: Only show signals that are up-to-date (< 2 minutes old)
+          if (opportunity.ageSeconds <= 120) {
+            matrix.push(opportunity);
+          }
         }
       });
     });

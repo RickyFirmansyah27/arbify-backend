@@ -81,8 +81,11 @@ const FetchBinanceBatch = async () => {
       const binanceSymbol = coinConfig[coin].binance;
       const ticker = _.find(list, { symbol: binanceSymbol });
       if (ticker) {
+        const last = parseFloat(ticker.lastPrice);
         out[coin] = {
-          price: parseFloat(ticker.lastPrice),
+          price: last,
+          bid:   parseFloat(ticker.bidPrice ?? last),
+          ask:   parseFloat(ticker.askPrice ?? last),
           change24h: parseFloat(ticker.priceChangePercent),
           volume24h: parseFloat(ticker.quoteVolume),
           marketCap: null
@@ -129,6 +132,8 @@ const FetchBybitBatch = async () => {
 
         out[coin] = {
           price: last,
+          bid:   parseFloat(ticker.bid1Price ?? last),
+          ask:   parseFloat(ticker.ask1Price ?? last),
           change24h: changePercent,
           volume24h: parseFloat(ticker.volume24h ?? 0),
           marketCap: 0,
@@ -240,24 +245,58 @@ export const GetMarketDataFromSources = async () => {
         const gateioData  = gateioBatch[coin]  ?? null;
 
         const binancePrice = binanceData?.price ?? null;
+        const binanceBid   = binanceData?.bid   ?? null;
+        const binanceAsk   = binanceData?.ask   ?? null;
+
+        const bybitPrice   = bybitData?.price   ?? null;
+        const bybitBid     = bybitData?.bid     ?? null;
+        const bybitAsk     = bybitData?.ask     ?? null;
+
+        const gateioPrice  = gateioData?.price  ?? null;
+        const gateioBid    = gateioData?.bid    ?? null;
+        const gateioAsk    = gateioData?.ask    ?? null;
 
         // ─── IDR Exchange Prices ───────────────────────────────────────────────
-        // IMPORTANT: Only use real fetched data — NO synthetic fallback.
-        // If an exchange doesn't list this coin, the price will be null.
-        // The scanner will correctly skip null prices so no phantom spreads appear.
-        const tokocryptoUsdt = tokocryptoBatch[coin] ?? null; // USDT
-        const indodaxIdr     = indodaxBatch[coin]    ?? null; // IDR
-        const rekuIdr        = rekuBatch[coin]        ?? null; // IDR
-        const pintuIdr       = pintuBatch[coin]       ?? null; // IDR
+        const tokocryptoData = tokocryptoBatch[coin] ?? null; // USDT object
+        const indodaxData     = indodaxBatch[coin]    ?? null; // IDR object
+        const rekuData        = rekuBatch[coin]        ?? null; // IDR object
+        const pintuData       = pintuBatch[coin]       ?? null; // IDR object
+
+        const tokocryptoPriceRaw = tokocryptoData?.price ?? null;
+        const tokocryptoBidRaw   = tokocryptoData?.bid   ?? null;
+        const tokocryptoAskRaw   = tokocryptoData?.ask   ?? null;
+
+        const indodaxPriceRaw    = indodaxData?.price ?? null;
+        const indodaxBidRaw      = indodaxData?.bid   ?? null;
+        const indodaxAskRaw      = indodaxData?.ask   ?? null;
+
+        const rekuPriceRaw       = rekuData?.price ?? null;
+        const rekuBidRaw         = rekuData?.bid   ?? null;
+        const rekuAskRaw         = rekuData?.ask   ?? null;
+
+        const pintuPriceRaw      = pintuData?.price ?? null;
+        const pintuBidRaw        = pintuData?.bid   ?? null;
+        const pintuAskRaw        = pintuData?.ask   ?? null;
 
         // Convert IDR prices to USD for unified comparison in scanner
-        const indodaxUsdRaw    = (indodaxIdr && usdIdrRate > 0) ? indodaxIdr / usdIdrRate : null;
-        const tokocryptoUsdRaw = tokocryptoUsdt ?? null;
-        const rekuUsdRaw       = (rekuIdr && usdIdrRate > 0)    ? rekuIdr / usdIdrRate    : null;
-        const pintuUsdRaw      = (pintuIdr && usdIdrRate > 0)   ? pintuIdr / usdIdrRate   : null;
+        const indodaxUsdRaw    = (indodaxPriceRaw && usdIdrRate > 0) ? indodaxPriceRaw / usdIdrRate : null;
+        const indodaxBidUsdRaw = (indodaxBidRaw && usdIdrRate > 0)   ? indodaxBidRaw / usdIdrRate   : null;
+        const indodaxAskUsdRaw = (indodaxAskRaw && usdIdrRate > 0)   ? indodaxAskRaw / usdIdrRate   : null;
+
+        const tokocryptoUsdRaw    = tokocryptoPriceRaw;
+        const tokocryptoBidUsdRaw = tokocryptoBidRaw;
+        const tokocryptoAskUsdRaw = tokocryptoAskRaw;
+
+        const rekuUsdRaw    = (rekuPriceRaw && usdIdrRate > 0) ? rekuPriceRaw / usdIdrRate : null;
+        const rekuBidUsdRaw = (rekuBidRaw && usdIdrRate > 0)   ? rekuBidRaw / usdIdrRate   : null;
+        const rekuAskUsdRaw = (rekuAskRaw && usdIdrRate > 0)   ? rekuAskRaw / usdIdrRate   : null;
+
+        const pintuUsdRaw    = (pintuPriceRaw && usdIdrRate > 0) ? pintuPriceRaw / usdIdrRate : null;
+        const pintuBidUsdRaw = (pintuBidRaw && usdIdrRate > 0)   ? pintuBidRaw / usdIdrRate   : null;
+        const pintuAskUsdRaw = (pintuAskRaw && usdIdrRate > 0)   ? pintuAskRaw / usdIdrRate   : null;
 
         // Anomaly Detection: Discard prices that deviate from global benchmark by more than 5%
-        const refPrice = binancePrice ?? bybitData?.price ?? gateioData?.price ?? null;
+        const refPrice = binancePrice ?? bybitPrice ?? gateioPrice ?? null;
         const isAnomaly = (priceUsd, exchangeName) => {
           if (!priceUsd || !refPrice) return false;
           const deviation = Math.abs((priceUsd - refPrice) / refPrice);
@@ -269,26 +308,56 @@ export const GetMarketDataFromSources = async () => {
         };
 
         const indodaxUsd    = isAnomaly(indodaxUsdRaw, 'indodax') ? null : indodaxUsdRaw;
-        const tokocryptoUsd = isAnomaly(tokocryptoUsdRaw, 'tokocrypto') ? null : tokocryptoUsdRaw;
-        const rekuUsd       = isAnomaly(rekuUsdRaw, 'reku') ? null : rekuUsdRaw;
-        const pintuUsd      = isAnomaly(pintuUsdRaw, 'pintu') ? null : pintuUsdRaw;
+        const indodaxBidUsd = indodaxUsd ? indodaxBidUsdRaw : null;
+        const indodaxAskUsd = indodaxUsd ? indodaxAskUsdRaw : null;
+
+        const tokocryptoUsd    = isAnomaly(tokocryptoUsdRaw, 'tokocrypto') ? null : tokocryptoUsdRaw;
+        const tokocryptoBidUsd = tokocryptoUsd ? tokocryptoBidUsdRaw : null;
+        const tokocryptoAskUsd = tokocryptoUsd ? tokocryptoAskUsdRaw : null;
+
+        const rekuUsd    = isAnomaly(rekuUsdRaw, 'reku') ? null : rekuUsdRaw;
+        const rekuBidUsd = rekuUsd ? rekuBidUsdRaw : null;
+        const rekuAskUsd = rekuUsd ? rekuAskUsdRaw : null;
+
+        const pintuUsd    = isAnomaly(pintuUsdRaw, 'pintu') ? null : pintuUsdRaw;
+        const pintuBidUsd = pintuUsd ? pintuBidUsdRaw : null;
+        const pintuAskUsd = pintuUsd ? pintuAskUsdRaw : null;
 
         results[coin + 'usdt'] = {
           symbol: coin.toUpperCase(),
 
+          // Main prices for backwards compatibility in display & Turso DB snapshots
           binance:    binancePrice,
-          bybit:      bybitData?.price ?? null,
-          gateio:     gateioData?.price ?? null,
+          bybit:      bybitPrice,
+          gateio:     gateioPrice,
           tokocrypto: tokocryptoUsd,
           indodax:    indodaxUsd,
           reku:       rekuUsd,
           pintu:      pintuUsd,
 
+          // Executable Bid prices (USD equivalent)
+          binance_bid:    binanceBid,
+          bybit_bid:      bybitBid,
+          gateio_bid:     gateioBid,
+          tokocrypto_bid: tokocryptoBidUsd,
+          indodax_bid:    indodaxBidUsd,
+          reku_bid:       rekuBidUsd,
+          pintu_bid:      pintuBidUsd,
+
+          // Executable Ask prices (USD equivalent)
+          binance_ask:    binanceAsk,
+          bybit_ask:      bybitAsk,
+          gateio_ask:     gateioAsk,
+          tokocrypto_ask: tokocryptoAskUsd,
+          indodax_ask:    indodaxAskUsd,
+          reku_ask:       rekuAskUsd,
+          pintu_ask:      pintuAskUsd,
+
           // Raw values for DB storage (tokocrypto in USDT, rest in IDR)
-          tokocrypto_raw: tokocryptoUsd ? (tokocryptoBatch[coin] ?? null) : null,
-          indodax_raw:    indodaxUsd    ? (indodaxBatch[coin]    ?? null) : null,
-          reku_raw:       rekuUsd       ? (rekuBatch[coin]        ?? null) : null,
-          pintu_raw:      pintuUsd      ? (pintuBatch[coin]       ?? null) : null,
+          tokocrypto_raw: tokocryptoUsd ? tokocryptoPriceRaw : null,
+          indodax_raw:    indodaxUsd    ? indodaxPriceRaw : null,
+          reku_raw:       rekuUsd       ? rekuPriceRaw : null,
+          pintu_raw:      pintuUsd      ? pintuPriceRaw : null,
 
           binanceChange24h: binanceData?.change24h ?? null,
           bybitChange24h:   bybitData?.change24h   ?? null,

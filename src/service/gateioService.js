@@ -89,12 +89,13 @@ export const FetchGateioBatch = async () => {
     }
 
     const out = {};
-    // Use reverse lookup for O(1) matching instead of nested find
     list.forEach((item) => {
       const coin = symbolToCoin[item.currency_pair];
       if (coin && item.last && parseFloat(item.last) > 0) {
         out[coin] = {
           price:    parseFloat(item.last),
+          bid:      parseFloat(item.highest_bid ?? item.last),
+          ask:      parseFloat(item.lowest_ask ?? item.last),
           change24h: parseFloat(item.change_percentage ?? 0),
           volume24h: parseFloat(item.base_volume ?? 0),
           marketCap: 0,

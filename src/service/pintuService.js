@@ -31,7 +31,12 @@ export const FetchPintuBatch = async () => {
       if (item && item.pair && item.latestPrice && item.pair.toLowerCase().endsWith('/idr')) {
         // e.g. pair is "btc/idr", extract "btc"
         const coin = item.pair.split('/')[0].toLowerCase();
-        out[coin] = parseFloat(item.latestPrice);
+        const val = parseFloat(item.latestPrice);
+        out[coin] = {
+          price: val,
+          bid:   val,
+          ask:   val
+        };
       }
     });
     return out;
@@ -50,7 +55,7 @@ export const FetchPintuBatch = async () => {
 export const FetchPintuPrice = async (coin) => {
   try {
     const prices = await FetchPintuBatch();
-    return prices[coin.toLowerCase()] ?? null;
+    return prices[coin.toLowerCase()]?.price ?? null;
   } catch (error) {
     const err = /** @type {any} */ (error);
     log.warn(`Failed to fetch Pintu price for ${coin} | ${err.message}`);
