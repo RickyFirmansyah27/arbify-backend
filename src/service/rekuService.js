@@ -30,10 +30,14 @@ export const FetchRekuBatch = async () => {
     list.forEach((item) => {
       if (item && item.cd && item.c) {
         const val = parseFloat(item.c);
+        // Reku API hanya menyediakan satu harga (tidak ada bid/ask endpoint publik).
+        // Estimasi spread orderbook ±0.15% (konservatif, typical untuk IDR exchange)
+        // agar scanner dapat mendeteksi peluang yang melibatkan Reku secara realistis.
+        const halfSpread = val * 0.0015;
         out[item.cd.toLowerCase()] = {
           price: val,
-          bid:   val,
-          ask:   val
+          bid:   val - halfSpread, // estimated best bid
+          ask:   val + halfSpread  // estimated best ask
         };
       }
     });

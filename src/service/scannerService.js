@@ -82,6 +82,9 @@ const opportunityHistory = new Map();
 /** First detection timestamp per pair key */
 const detectionTimestamps = new Map();
 
+/** Last known netProfitPct per pair key — used to reset timestamp on significant spread change */
+const lastKnownSpreads = new Map();
+
 /**
  * Calculate standard deviation of an array.
  * @param {number[]} array
@@ -341,10 +344,20 @@ export const RunSpreadScan = async () => {
           const scoreData = calcSmartScore(opportunity, scanTimestamp);
           Object.assign(opportunity, scoreData);
 
-          // STALE SIGNAL FILTER: Only show signals that are up-to-date (< 2 minutes old)
-          if (opportunity.ageSeconds <= 120) {
-            matrix.push(opportunity);
+          // SMART FRESHNESS FILTER: Reset age timer saat spread berubah signifikan (>0.05%).
+          // Ini mencegah pair profitable menghilang dari matrix hanya karena usianya > 2 menit.
+          // Pair tetap ditampilkan selama spread-nya masih terdeteksi dari data sumber.
+          const prevSpread = lastKnownSpreads.get(key);
+          const spreadDelta = prevSpread !== undefined
+            ? Math.abs(opportunity.netProfitPct - prevSpread)
+            : Infinity;
+          if (spreadDelta > 0.05) {
+            // Spread berubah signifikan — reset detection timestamp agar ageSeconds fresh
+            detectionTimestamps.set(key, scanTimestamp);
           }
+          lastKnownSpreads.set(key, opportunity.netProfitPct);
+
+          matrix.push(opportunity);
         }
       });
     });
@@ -359,6 +372,11 @@ export const RunSpreadScan = async () => {
   for (const key of detectionTimestamps.keys()) {
     if (!activeKeys.has(key)) {
       detectionTimestamps.delete(key);
+    }
+  }
+  for (const key of lastKnownSpreads.keys()) {
+    if (!activeKeys.has(key)) {
+      lastKnownSpreads.delete(key);
     }
   }
 

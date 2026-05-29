@@ -29,13 +29,17 @@ export const FetchPintuBatch = async () => {
     const out = {};
     payload.forEach((item) => {
       if (item && item.pair && item.latestPrice && item.pair.toLowerCase().endsWith('/idr')) {
-        // e.g. pair is "btc/idr", extract "btc"
+        // e.g. pair adalah "btc/idr", extract "btc"
         const coin = item.pair.split('/')[0].toLowerCase();
         const val = parseFloat(item.latestPrice);
+        // Pintu API hanya menyediakan latestPrice (tidak ada bid/ask endpoint publik).
+        // Estimasi spread orderbook ±0.15% (konservatif, typical untuk IDR exchange)
+        // agar scanner dapat mendeteksi peluang yang melibatkan Pintu secara realistis.
+        const halfSpread = val * 0.0015;
         out[coin] = {
           price: val,
-          bid:   val,
-          ask:   val
+          bid:   val - halfSpread, // estimated best bid
+          ask:   val + halfSpread  // estimated best ask
         };
       }
     });

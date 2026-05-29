@@ -62,39 +62,64 @@ const FetchUSDIDR = async () => {
 
 const FetchBinanceBatch = async () => {
   try {
-    const response = await withRetry(
-      () => binanceClient.get('/ticker/24hr'),
-      {
-        maxRetries: 3,
-        baseDelayMs: 1000,
-        onRetry: (error) => {
-          log.debug(`Binance batch tickers fetch retrying | ${error.message}`);
+    // FIX: Gunakan dua endpoint paralel:
+    // 1. bookTicker → bid/ask real-time dari orderbook (untuk spread calculation yang akurat)
+    // 2. ticker/24hr → metadata (change24h, volume24h) untuk display
+    const [bookRes, statsRes] = await Promise.all([
+      withRetry(
+        () => binanceClient.get('/ticker/bookTicker'),
+        {
+          maxRetries: 3,
+          baseDelayMs: 1000,
+          onRetry: (error) => {
+            log.debug(`Binance bookTicker fetch retrying | ${error.message}`);
+          }
         }
-      }
-    );
+      ),
+      withRetry(
+        () => binanceClient.get('/ticker/24hr'),
+        {
+          maxRetries: 3,
+          baseDelayMs: 1000,
+          onRetry: (error) => {
+            log.debug(`Binance 24hr ticker fetch retrying | ${error.message}`);
+          }
+        }
+      ).catch(() => ({ data: [] })) // 24hr adalah data sekunder, boleh gagal
+    ]);
 
-    const list = response.data;
-    if (!Array.isArray(list)) return {};
+    const bookList  = Array.isArray(bookRes.data)  ? bookRes.data  : [];
+    const statsList = Array.isArray(statsRes.data) ? statsRes.data : [];
+
+    // Build stats lookup map untuk O(1) access
+    const statsMap = {};
+    statsList.forEach(t => { statsMap[t.symbol] = t; });
 
     const out = {};
     COIN_KEYS.forEach(coin => {
       const binanceSymbol = coinConfig[coin].binance;
-      const ticker = _.find(list, { symbol: binanceSymbol });
-      if (ticker) {
-        const last = parseFloat(ticker.lastPrice);
+      const book  = _.find(bookList, { symbol: binanceSymbol });
+      const stats = statsMap[binanceSymbol];
+
+      if (book && book.bidPrice && book.askPrice) {
+        const bid  = parseFloat(book.bidPrice);
+        const ask  = parseFloat(book.askPrice);
+        const mid  = (bid + ask) / 2; // mid-price sebagai referensi harga
         out[coin] = {
-          price: last,
-          bid:   parseFloat(ticker.bidPrice ?? last),
-          ask:   parseFloat(ticker.askPrice ?? last),
-          change24h: parseFloat(ticker.priceChangePercent),
-          volume24h: parseFloat(ticker.quoteVolume),
+          price:     mid,
+          bid:       bid,
+          ask:       ask,
+          change24h: stats ? parseFloat(stats.priceChangePercent) : 0,
+          volume24h: stats ? parseFloat(stats.quoteVolume)        : 0,
           marketCap: null
         };
       }
     });
+
+    log.debug(`Binance bookTicker: fetched ${Object.keys(out).length}/${COIN_KEYS.length} coins with live bid/ask`);
     return out;
   } catch (error) {
-    log.warn(`Failed to fetch Binance batch ticker | ${error.message}`);
+    log.warn(`Failed to fetch Binance bookTicker | ${error.message}`);
   }
   return {};
 };
