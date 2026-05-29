@@ -59,8 +59,8 @@ const emailWrapper = (content) => `
     .header p { margin: 4px 0 0; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #4b4b4b; letter-spacing: 2px; }
     .body { padding: 28px; color: #111; }
     .body p { font-size: 14px; line-height: 1.6; margin: 0 0 16px; }
-    .cta { display: inline-block; background: #000; color: #facc15; font-weight: 900; font-size: 14px; text-transform: uppercase; padding: 14px 28px; text-decoration: none; border: 3px solid #000; letter-spacing: 1px; margin: 8px 0; }
-    .cta:hover { background: #111; }
+    .cta { display: inline-block; background: #facc15; color: #000000; font-weight: 900; font-size: 14px; text-transform: uppercase; padding: 14px 28px; text-decoration: none; border: 2px solid #000000; border-radius: 8px; box-shadow: 3px 3px 0 #000000; letter-spacing: 1px; margin: 8px 0; }
+    .cta:hover { background: #eab308; }
     .footer { border-top: 4px solid #000; padding: 16px 28px; background: #f4f4f0; font-size: 11px; color: #666; font-weight: 700; text-transform: uppercase; }
     .tag { display: inline-block; background: #4ade80; border: 2px solid #000; padding: 2px 8px; font-size: 10px; font-weight: 900; text-transform: uppercase; margin-bottom: 12px; }
     .divider { border: none; border-top: 3px solid #000; margin: 20px 0; }
@@ -70,7 +70,7 @@ const emailWrapper = (content) => `
 <body>
   <div class="wrapper">
     <div class="header">
-      <h1>⚡ Arbify</h1>
+      <h1>Arbify</h1>
       <p>Indonesian Arbitrage Matrix</p>
     </div>
     <div class="body">
@@ -109,6 +109,7 @@ const sendMail = async ({ to, subject, html }) => {
 export const sendVerificationEmail = async ({ email, username, token }) => {
   const backendUrl = getBackendUrl();
   const verifyUrl = `${backendUrl}/api/auth/verify-email/${token}?email=${encodeURIComponent(email)}`;
+  const isProd = process.env.NODE_ENV === 'production';
 
   const html = emailWrapper(`
     <span class="tag">Verifikasi Email</span>
@@ -118,13 +119,15 @@ export const sendVerificationEmail = async ({ email, username, token }) => {
     </p>
     <p>Klik tombol di bawah untuk memverifikasi email Anda dan mengaktifkan akun:</p>
     <p style="text-align:center; margin: 24px 0;">
-      <a href="${verifyUrl}" class="cta">✓ Verifikasi Email Saya</a>
+      <a href="${verifyUrl}" class="cta" style="background-color: #facc15 !important; color: #000000 !important; border: 2px solid #000000 !important; border-radius: 8px !important; box-shadow: 3px 3px 0px #000000 !important; font-family: sans-serif !important; font-weight: 800 !important; font-size: 15px !important; text-decoration: none !important; display: inline-block !important; padding: 14px 32px !important; text-transform: uppercase !important; letter-spacing: 0.5px !important; transition: all 0.2s ease !important;">✓ Verifikasi Email Saya</a>
     </p>
-    <hr class="divider"/>
-    <p style="font-size:12px; color:#666;">
-      Jika tombol tidak berfungsi, salin URL ini ke browser Anda:
-    </p>
-    <div class="mono">${verifyUrl}</div>
+    ${!isProd ? `
+      <hr class="divider"/>
+      <p style="font-size:12px; color:#666;">
+        Jika tombol tidak berfungsi, salin URL ini ke browser Anda:
+      </p>
+      <div class="mono">${verifyUrl}</div>
+    ` : ''}
     <p style="font-size:12px; color:#888; margin-top:16px;">
       ⚠️ Link verifikasi ini berlaku selama <strong>24 jam</strong>. Jika Anda tidak mendaftar, abaikan email ini.
     </p>
@@ -179,7 +182,7 @@ export const sendUpgradeConfirmationEmail = async ({ email, username, tier, orde
     <p><strong>Detail Transaksi:</strong></p>
     <div class="mono">Order ID: ${orderId}<br/>Tier: ${tier}<br/>Status: LUNAS ✓</div>
     <p style="text-align:center; margin: 24px 0;">
-      <a href="${appUrl}/scanner" class="cta">🚀 Mulai Gunakan Arbify ${tier}</a>
+      <a href="${appUrl}/scanner" class="cta" style="background-color: #facc15 !important; color: #000000 !important; border: 2px solid #000000 !important; border-radius: 8px !important; box-shadow: 3px 3px 0px #000000 !important; font-family: sans-serif !important; font-weight: 800 !important; font-size: 15px !important; text-decoration: none !important; display: inline-block !important; padding: 14px 32px !important; text-transform: uppercase !important; letter-spacing: 0.5px !important; transition: all 0.2s ease !important;">🚀 Mulai Gunakan Arbify ${tier}</a>
     </p>
     <p style="font-size:12px; color:#888;">
       Terima kasih telah mempercayai Arbify Indonesia. Hubungi kami melalui Telegram jika ada pertanyaan.
