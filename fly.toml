@@ -1,4 +1,4 @@
-# fly.toml app configuration file generated for arbify-backend on 2026-05-29T01:59:47Z
+# fly.toml app configuration file generated for arbify-backend on 2026-05-29T07:34:01Z
 #
 # See https://fly.io/docs/reference/configuration/ for information about how to use this file.
 #
@@ -12,13 +12,13 @@ kill_timeout = '10s'
 
 [env]
   ALLOW_ORIGIN = 'https://qrypto-frontend.vercel.app'
-  CACHE_TTL_MS = '30000'
-  NODE_ENV = 'production'
-  PORT = '8080'
   BACKEND_URL = 'https://arbify-backend.fly.dev'
-  FRONTEND_URL = 'https://qrypto-frontend.vercel.app'
+  CACHE_TTL_MS = '30000'
   DOKU_CLIENT_ID = 'BRN-0256-1780021260739'
   DOKU_PORTAL_URL_PRODUCTION = 'https://dashboard.doku.com/bo/login'
+  FRONTEND_URL = 'https://qrypto-frontend.vercel.app'
+  NODE_ENV = 'production'
+  PORT = '8080'
 
 [http_service]
   internal_port = 8080
