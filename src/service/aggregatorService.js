@@ -295,12 +295,12 @@ export const GetMarketDataFromSources = async () => {
         const pintuBidUsdRaw = (pintuBidRaw && usdIdrRate > 0)   ? pintuBidRaw / usdIdrRate   : null;
         const pintuAskUsdRaw = (pintuAskRaw && usdIdrRate > 0)   ? pintuAskRaw / usdIdrRate   : null;
 
-        // Anomaly Detection: Discard prices that deviate from global benchmark by more than 5%
+        // Anomaly Detection: Discard prices that deviate from global benchmark by more than 30%
         const refPrice = binancePrice ?? bybitPrice ?? gateioPrice ?? null;
         const isAnomaly = (priceUsd, exchangeName) => {
           if (!priceUsd || !refPrice) return false;
           const deviation = Math.abs((priceUsd - refPrice) / refPrice);
-          if (deviation > 0.05) {
+          if (deviation > 0.30) {
             log.warn(`[ANOMALY] Discarded ${exchangeName} price for ${coin.toUpperCase()}: $${priceUsd.toFixed(4)} vs benchmark $${refPrice.toFixed(4)} (deviation: ${(deviation * 100).toFixed(2)}%)`);
             return true;
           }

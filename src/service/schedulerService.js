@@ -68,7 +68,7 @@ const runPriceSnapshot = async () => {
         }
         if (p.name !== 'binance' && binancePrice > 0) {
           const deviation = Math.abs((p.price - binancePrice) / binancePrice);
-          if (deviation > 0.05) {
+          if (deviation > 0.30) {
             log.warn(`[SNAPSHOT ANOMALY FILTER] Filtered out ${p.name} for ${symbolKey}: price $${p.price.toFixed(4)} vs benchmark Binance $${binancePrice.toFixed(4)} (deviation: ${(deviation * 100).toFixed(2)}%)`);
             return false;
           }
