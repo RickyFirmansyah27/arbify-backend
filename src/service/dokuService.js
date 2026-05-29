@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import crypto from 'crypto';
 import { Logger } from '../helper/logger.js';
 
@@ -5,13 +6,33 @@ const log = Logger.with('DokuService');
 
 // ─── DOKU Configuration ───────────────────────────────────────────────────────
 
-const DOKU_CLIENT_ID   = process.env.DOKU_CLIENT_ID   || '';
-const DOKU_SECRET_KEY  = process.env.DOKU_SECRET_KEY  || '';
-const DOKU_IS_SANDBOX  = process.env.DOKU_SANDBOX     !== 'false'; // default: sandbox
+const cleanEnvVar = (val) => {
+  if (typeof val !== 'string') return '';
+  return val.trim().replace(/[\r\n]/g, '');
+};
+
+const isProduction = cleanEnvVar(process.env.NODE_ENV) === 'production';
+const DOKU_IS_SANDBOX = !isProduction;
+
+const DOKU_CLIENT_ID = isProduction
+  ? cleanEnvVar(process.env.DOKU_CLIENT_ID_PRODUCTION || process.env.DOKU_CLIENT_ID)
+  : cleanEnvVar(process.env.DOKU_CLIENT_ID_SANDBOX || process.env.DOKU_CLIENT_ID);
+
+const DOKU_SECRET_KEY = isProduction
+  ? cleanEnvVar(process.env.DOKU_SECRET_KEY_PRODUCTION || process.env.DOKU_SECRET_KEY)
+  : cleanEnvVar(process.env.DOKU_SECRET_KEY_SANDBOX || process.env.DOKU_SECRET_KEY);
 
 export const DOKU_BASE_URL = DOKU_IS_SANDBOX
   ? 'https://api-sandbox.doku.com'
   : 'https://api.doku.com';
+
+const BACKEND_URL = isProduction
+  ? cleanEnvVar(process.env.BACKEND_URL_PROD || process.env.BACKEND_URL)
+  : cleanEnvVar(process.env.BACKEND_URL_DEV || process.env.BACKEND_URL || 'http://localhost:8080');
+
+const FRONTEND_URL = isProduction
+  ? cleanEnvVar(process.env.FRONTEND_URL_PROD || process.env.FRONTEND_URL)
+  : cleanEnvVar(process.env.FRONTEND_URL_DEV || process.env.FRONTEND_URL || 'http://localhost:5173');
 
 const CHECKOUT_PATH = '/checkout/v1/payment';
 
@@ -143,11 +164,11 @@ export const createDokuCheckout = async ({
       invoice_number: invoiceNumber,
       currency:       'IDR',
       // callback_url = backend webhook for DOKU to notify payment status
-      callback_url:   `${process.env.BACKEND_URL || 'http://localhost:8080'}/api/payment/doku-notify`,
+      callback_url:   `${BACKEND_URL}/api/payment/doku-notify`,
       // success_return_url = where user is redirected AFTER successful payment
-      success_return_url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}?payment=success&orderId=${invoiceNumber}`,
+      success_return_url: `${FRONTEND_URL}?payment=success&orderId=${invoiceNumber}`,
       // callback_url_cancel = where user is redirected if they cancel
-      callback_url_cancel: `${process.env.FRONTEND_URL || 'http://localhost:5173'}?payment=cancelled&orderId=${invoiceNumber}`,
+      callback_url_cancel: `${FRONTEND_URL}?payment=cancelled&orderId=${invoiceNumber}`,
       auto_redirect:  true,
     },
     payment: {
@@ -172,6 +193,7 @@ export const createDokuCheckout = async ({
 
   const url = `${DOKU_BASE_URL}${CHECKOUT_PATH}`;
 
+  log.info(`[DOKU] Headers | Client-Id="${DOKU_CLIENT_ID}" (length: ${DOKU_CLIENT_ID.length}) | Secret-Key-Length=${DOKU_SECRET_KEY.length} | Signature="${signature}"`);
   log.info(`[DOKU] Creating checkout | invoiceNumber=${invoiceNumber} | amount=Rp${amount} | env=${DOKU_IS_SANDBOX ? 'sandbox' : 'production'}`);
 
   const response = await fetch(url, {

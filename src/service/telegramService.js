@@ -133,9 +133,9 @@ export const StartTelegramBotPoller = () => {
           const firstName = msg.from?.first_name || 'User';
 
           if (text.startsWith('/start')) {
-            const reply = `Halo <b>${firstName}</b>! Selamat datang di Qrypto Notifier.\n\n` +
+            const reply = `Halo <b>${firstName}</b>! Selamat datang di Arbify Notifier.\n\n` +
                           `Telegram Chat ID Anda adalah: <code>${chatId}</code>\n\n` +
-                          `Salin nomor ID di atas dan masukkan ke halaman <b>Akun Saya</b> di web dashboard Qrypto untuk mengaktifkan notifikasi alert real-time.`;
+                          `Salin nomor ID di atas dan masukkan ke halaman <b>Akun Saya</b> di web dashboard Arbify untuk mengaktifkan notifikasi alert real-time.`;
 
             await SendTelegramMessage(chatId, reply);
           }

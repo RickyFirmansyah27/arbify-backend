@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { cors } from "hono/cors";
 import { createFactory } from "hono/factory";
 import { serve } from '@hono/node-server';
