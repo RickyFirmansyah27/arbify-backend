@@ -13,6 +13,7 @@ import {
   createMidtransTransaction,
   verifyMidtransWebhookSignature,
   parseMidtransTransactionStatus,
+  MIDTRANS_ENV,
 } from '../service/midtransService.js';
 import { sendUpgradeConfirmationEmail } from '../service/emailService.js';
 import { Logger } from '../helper/logger.js';
@@ -118,16 +119,16 @@ export const PaymentController = {
           frontendUrl: FRONTEND_URL,
         });
 
-        log.info(`✅ Checkout via Midtrans | orderId=${orderId} | user=${user.username} | tier=${tier} | env=${isProduction ? 'production' : 'sandbox'}`);
+        log.info(`✅ Checkout via Midtrans | orderId=${orderId} | user=${user.username} | tier=${tier} | env=${MIDTRANS_ENV}`);
 
         return BaseResponse(c, 'Checkout berhasil dibuat. Silakan selesaikan pembayaran.', 'success', {
           orderId,
           tier,
           amount,
-          provider:   'midtrans',
-          snap_token: midtransResult.snap_token,
+          provider:     'midtrans',
+          snap_token:   midtransResult.snap_token,
           redirect_url: midtransResult.redirect_url,
-          env:        isProduction ? 'production' : 'sandbox',
+          env:          MIDTRANS_ENV, // 'sandbox' or 'production' — from MIDTRANS_ENV override
         });
       } catch (midtransErr) {
         log.warn(`⚠️ Midtrans gagal (${midtransErr.message}) — mencoba DOKU sebagai fallback...`);
