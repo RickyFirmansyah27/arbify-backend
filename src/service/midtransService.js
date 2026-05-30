@@ -11,14 +11,9 @@ const cleanEnvVar = (val) => {
   return val.trim().replace(/[\r\n]/g, '');
 };
 
-// MIDTRANS_ENV override takes priority over NODE_ENV.
-// Set MIDTRANS_ENV=sandbox to use sandbox keys even when NODE_ENV=production.
-// Set MIDTRANS_ENV=production for live payments.
-// If MIDTRANS_ENV is not set, falls back to NODE_ENV.
-const midtransEnvOverride = cleanEnvVar(process.env.MIDTRANS_ENV);
-const isProduction = midtransEnvOverride
-  ? midtransEnvOverride === 'production'
-  : cleanEnvVar(process.env.NODE_ENV) === 'production';
+// NODE_ENV=production → gunakan key & API Production (uang asli)
+// NODE_ENV=development / tidak diset → gunakan key & API Sandbox (uji coba)
+const isProduction = cleanEnvVar(process.env.NODE_ENV) === 'production';
 
 const MIDTRANS_SERVER_KEY = isProduction
   ? cleanEnvVar(process.env.MIDTRANS_SERVER_KEY_PRODUCTION || process.env.MIDTRANS_SERVER_KEY)
@@ -28,26 +23,26 @@ const MIDTRANS_CLIENT_KEY = isProduction
   ? cleanEnvVar(process.env.MIDTRANS_CLIENT_KEY_PRODUCTION || process.env.MIDTRANS_CLIENT_KEY)
   : cleanEnvVar(process.env.MIDTRANS_CLIENT_KEY_SANDBOX || process.env.MIDTRANS_CLIENT_KEY);
 
-// Midtrans Snap API base URL (different from Core API)
-export const MIDTRANS_SNAP_BASE_URL = isProduction
+// Midtrans Snap API
+const MIDTRANS_SNAP_BASE_URL = isProduction
   ? 'https://app.midtrans.com/snap/v1'
   : 'https://app.sandbox.midtrans.com/snap/v1';
 
-// Midtrans Notification API (Core API — for status check)
+// Midtrans Core API (untuk cek status)
 export const MIDTRANS_API_BASE_URL = isProduction
   ? 'https://api.midtrans.com/v2'
   : 'https://api.sandbox.midtrans.com/v2';
 
+// Nilai 'production' atau 'sandbox' — digunakan di response checkout agar frontend load SDK yang tepat
 export const MIDTRANS_ENV = isProduction ? 'production' : 'sandbox';
-export const MIDTRANS_CLIENT_KEY_EXPORT = MIDTRANS_CLIENT_KEY;
 
-log.info(`[Midtrans] Initialized | env=${MIDTRANS_ENV} | source=${midtransEnvOverride ? 'MIDTRANS_ENV override' : 'NODE_ENV fallback'} | clientKey=${MIDTRANS_CLIENT_KEY?.substring(0, 20)}...`);
+log.info(`[Midtrans] Initialized | env=${MIDTRANS_ENV} | clientKey=${MIDTRANS_CLIENT_KEY?.substring(0, 20)}...`);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
- * Build Basic Auth header from Midtrans server key.
- * Midtrans uses: Basic base64(serverKey + ":")
+ * Build Basic Auth header dari Midtrans server key.
+ * Format: Basic base64(serverKey + ":")
  */
 const buildAuthHeader = () => {
   if (!MIDTRANS_SERVER_KEY) {
@@ -60,14 +55,14 @@ const buildAuthHeader = () => {
 // ─── Create Snap Transaction ──────────────────────────────────────────────────
 
 /**
- * Create a Midtrans Snap transaction and return a snap_token.
+ * Buat transaksi Midtrans Snap dan kembalikan snap_token.
  *
  * @param {object} opts
- * @param {string} opts.orderId       - Unique order ID (max 50 chars)
- * @param {number} opts.amount        - Gross amount in IDR (integer)
- * @param {string} opts.description   - Item/service description
+ * @param {string} opts.orderId       - Order ID unik (maks 50 karakter)
+ * @param {number} opts.amount        - Jumlah dalam IDR (integer)
+ * @param {string} opts.description   - Deskripsi item/layanan
  * @param {object} opts.customer      - { name, email }
- * @param {string} opts.frontendUrl   - Base URL for success/cancel callbacks
+ * @param {string} opts.frontendUrl   - URL frontend untuk callback sukses/batal
  * @returns {Promise<{ snap_token: string, redirect_url: string }>}
  */
 export const createMidtransTransaction = async ({
@@ -97,7 +92,7 @@ export const createMidtransTransaction = async ({
         id: orderId,
         price: amount,
         quantity: 1,
-        name: description.substring(0, 50), // Midtrans limits name to 50 chars
+        name: description.substring(0, 50),
       },
     ],
     callbacks: {
@@ -105,7 +100,7 @@ export const createMidtransTransaction = async ({
     },
     expiry: {
       unit: 'minutes',
-      duration: 1440, // 24 hours
+      duration: 1440, // 24 jam
     },
   };
 
@@ -147,12 +142,11 @@ export const createMidtransTransaction = async ({
 // ─── Verify Webhook Signature ─────────────────────────────────────────────────
 
 /**
- * Verify Midtrans payment notification signature.
+ * Verifikasi signature notifikasi pembayaran Midtrans.
  *
- * Midtrans signature formula:
- *   SHA512( order_id + status_code + gross_amount + server_key )
+ * Formula: SHA512( order_id + status_code + gross_amount + server_key )
  *
- * @param {object} notification - Parsed JSON body from Midtrans webhook
+ * @param {object} notification - Parsed JSON body dari webhook Midtrans
  * @returns {boolean}
  */
 export const verifyMidtransWebhookSignature = (notification) => {
@@ -172,7 +166,7 @@ export const verifyMidtransWebhookSignature = (notification) => {
 
     const isValid = signature_key === expectedSignature;
     if (!isValid) {
-      log.warn(`[Midtrans Webhook] Signature mismatch | received=${signature_key?.substring(0, 20)}... | expected=${expectedSignature?.substring(0, 20)}...`);
+      log.warn(`[Midtrans Webhook] Signature mismatch | received=${signature_key?.substring(0, 20)}...`);
     }
 
     return isValid;
@@ -185,11 +179,11 @@ export const verifyMidtransWebhookSignature = (notification) => {
 // ─── Parse Transaction Status ─────────────────────────────────────────────────
 
 /**
- * Determine if a Midtrans notification represents a successful payment.
+ * Tentukan apakah notifikasi Midtrans merupakan pembayaran sukses.
  *
- * Success cases:
- *   - transaction_status === 'settlement'  (transfer, VA, etc.)
- *   - transaction_status === 'capture' AND fraud_status === 'accept'  (card payments)
+ * Sukses:
+ *   - transaction_status === 'settlement'  (transfer, VA, dll.)
+ *   - transaction_status === 'capture' AND fraud_status === 'accept'  (kartu kredit)
  *
  * @param {object} notification
  * @returns {'SUCCESS' | 'PENDING' | 'FAILED' | 'EXPIRED'}
@@ -206,5 +200,5 @@ export const parseMidtransTransactionStatus = (notification) => {
   if (transaction_status === 'expire') return 'EXPIRED';
   if (transaction_status === 'failure') return 'FAILED';
 
-  return 'PENDING'; // default: safe fallback
+  return 'PENDING';
 };
