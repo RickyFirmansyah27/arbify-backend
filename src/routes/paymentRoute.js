@@ -7,6 +7,9 @@ export const paymentRoute = new Hono();
 // Protected: user must be authenticated to create a checkout
 paymentRoute.post('/checkout', requireAuth, PaymentController.createCheckout);
 
+// Public: Midtrans sends webhook notifications here (no auth — verified by signature)
+paymentRoute.post('/midtrans-notify', PaymentController.midtransNotify);
+
 // Public: DOKU sends webhook notifications here (no auth — verified by signature)
 paymentRoute.post('/doku-notify', PaymentController.dokuNotify);
 
