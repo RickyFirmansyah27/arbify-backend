@@ -536,7 +536,7 @@ export const DeleteTradeJournalEntry = async (id, userId) => {
 export const GetTradeJournalStats = async (userId) => {
   const res = await client.execute({
     sql: QUERIES.GET_TRADE_JOURNAL_STATS,
-    args: [userId]
+    args: [userId, userId]
   });
   return res.rows[0] || { total_trades: 0, total_capital: 0, total_profit: 0, avg_profit: 0 };
 };
