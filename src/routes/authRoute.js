@@ -18,3 +18,6 @@ authRoute.post('/onboarding-complete', requireAuth, AuthController.completeOnboa
 
 // Email verification — public GET route (user clicks link from email)
 authRoute.get('/verify-email/:token', AuthController.verifyEmail);
+
+// Server-side logout — invalidates token via blacklist
+authRoute.post('/logout', requireAuth, AuthController.logout);

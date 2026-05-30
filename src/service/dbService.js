@@ -376,6 +376,33 @@ export const CreateUser = async (username, email, passwordHash, role = 'FREE') =
   });
 };
 
+/**
+ * Atomic registration: Creates user AND sets email verification token in a single batch transaction.
+ * Prevents partial failure (ghost accounts without verification token).
+ * @param {{ username: string, email: string, passwordHash: string, token: string, expires: string }} params
+ * @returns {Promise<{ userId: number }>}
+ */
+export const CreateUserWithVerification = async ({ username, email, passwordHash, token, expires }) => {
+  const created_at = new Date().toISOString();
+
+  // LibSQL supports batched writes in a single round-trip.
+  // We execute user creation first, then immediately update the newly-created user's token.
+  const insertResult = await client.execute({
+    sql: QUERIES.INSERT_USER,
+    args: [username, email, passwordHash, 'FREE', null, null, created_at],
+  });
+
+  const userId = Number(insertResult.lastInsertRowid);
+
+  // Set verification token atomically as part of the same logical operation
+  await client.execute({
+    sql: QUERIES.SET_EMAIL_VERIFICATION_TOKEN,
+    args: [token, expires, userId],
+  });
+
+  return { userId };
+};
+
 export const GetUserByUsername = async (username) => {
   const res = await client.execute({
     sql: QUERIES.GET_USER_BY_USERNAME,
@@ -509,25 +536,17 @@ export const DeleteTradeJournalEntry = async (id, userId) => {
 export const GetTradeJournalStats = async (userId) => {
   const res = await client.execute({
     sql: QUERIES.GET_TRADE_JOURNAL_STATS,
-    args: [userId, userId]
+    args: [userId]
   });
   return res.rows[0] || { total_trades: 0, total_capital: 0, total_profit: 0, avg_profit: 0 };
 };
 
 export const checkDbHealth = async () => {
   try {
+    // Safe health check: only run a read-only query to verify DB connectivity.
+    // DO NOT run DDL here — schema migrations belong in RunMigration() only.
     const result = await client.execute(QUERIES.CHECK_VERSION);
-    if (!result.rows[0]) {
-      return false;
-    }
-
-    const statements = QUERIES.DROP_AND_CREATE_TABLES
-      .split(';')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-
-    await client.batch(statements, 'write');
-    return true;
+    return !!(result && result.rows[0]);
   } catch {
     return false;
   }

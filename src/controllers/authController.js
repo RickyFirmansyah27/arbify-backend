@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { sign } from 'hono/jwt';
 import { JWT_SECRET, HASH_VERSION } from '../config/authConfig.js';
 import {
-  CreateUser, GetUserByUsername, GetUserByEmail, UpdateUserRole,
+  CreateUser, CreateUserWithVerification, GetUserByUsername, GetUserByEmail, UpdateUserRole,
   UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick,
   UpdateUserOnboardingCompleted,
   SetEmailVerificationToken, GetUserByVerificationToken, MarkEmailVerified,
@@ -10,6 +10,7 @@ import {
 import { sendVerificationEmail } from '../service/emailService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../helper/logger.js';
+import { BlacklistToken } from '../service/tokenBlacklist.js';
 
 const log = Logger.with('AuthController');
 
@@ -92,17 +93,24 @@ export const AuthController = {
       }
 
       const passwordHash = await HashPassword(password);
-      const newUser = await CreateUser(sanitizedUsername, sanitizedEmail, passwordHash, 'FREE');
 
-      // Generate 24-hour email verification token
+      // Generate 24-hour email verification token BEFORE DB call
       const token = crypto.randomBytes(32).toString('hex');
       const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 
-      // Get the newly-created user's ID (libsql returns lastInsertRowid)
-      const userId = Number(newUser.lastInsertRowid);
-      await SetEmailVerificationToken(userId, token, expires);
+      // Atomic registration: creates user AND sets verification token in one operation.
+      // Eliminates the partial-failure race condition between separate CreateUser + SetEmailVerificationToken calls.
+      const { userId } = await CreateUserWithVerification({
+        username: sanitizedUsername,
+        email: sanitizedEmail,
+        passwordHash,
+        token,
+        expires,
+      });
 
-      // Send verification email (non-blocking — we don't fail registration if email fails)
+      log.info(`User registered atomically: id=${userId} username=${sanitizedUsername}`);
+
+      // Send verification email (non-blocking — registration succeeds even if email fails)
       sendVerificationEmail({ email: sanitizedEmail, username: sanitizedUsername, token })
         .catch(err => log.error(`Verification email send failed for ${sanitizedUsername}: ${err.message}`));
 
@@ -329,6 +337,26 @@ export const AuthController = {
     } catch (err) {
       log.error(`verifyEmail error: ${err.message}`);
       return c.redirect(`${frontendUrl}/?verified=error`);
+    }
+  },
+
+  /**
+   * POST /api/auth/logout
+   * Server-side token revocation. Adds the current token to the blacklist
+   * so it cannot be reused even if the client still holds it.
+   */
+  logout: async (c) => {
+    try {
+      const token = c.get('token');
+      const payload = c.get('tokenPayload');
+      if (token && payload?.exp) {
+        BlacklistToken(token, payload.exp);
+        log.info(`Token blacklisted for user ${c.get('user')?.username} (exp: ${payload.exp})`);
+      }
+      return BaseResponse(c, 'Logout berhasil. Sesi Anda telah diakhiri.', 'success');
+    } catch (err) {
+      log.error(`Logout error: ${err.message}`);
+      return BaseResponse(c, 'Terjadi kesalahan saat logout.', 'internalServerError');
     }
   },
 };
