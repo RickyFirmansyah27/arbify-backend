@@ -266,6 +266,35 @@ const calcSmartScore = (op, now) => {
 // ─── Core Calculation ─────────────────────────────────────────────────────────
 
 /**
+ * Generate a coin-specific trade page URL for the given exchange.
+ * @param {string} exchange
+ * @param {string} coin
+ * @returns {string}
+ */
+const getTradeUrl = (exchange, coin) => {
+  if (!coin) return AFFILIATE_LINKS[exchange] ?? '#';
+  const c = coin.toUpperCase();
+  switch (exchange.toLowerCase()) {
+    case 'reku':
+      return `https://reku.id/trade/${c}-IDR`;
+    case 'bybit':
+      return `https://www.bybit.com/en/trade/spot/${c}/USDT`;
+    case 'binance':
+      return `https://www.binance.com/en/trade/${c}_USDT`;
+    case 'pintu':
+      return `https://pintu.co.id/pro/id/trade/${c}_IDR`;
+    case 'tokocrypto':
+      return `https://www.tokocrypto.com/en/trade/${c}_USDT`;
+    case 'indodax':
+      return `https://indodax.com/trade/${c}IDR`;
+    case 'gateio':
+      return `https://www.gate.com/trade/${c}_USDT`;
+    default:
+      return AFFILIATE_LINKS[exchange] ?? '#';
+  }
+};
+
+/**
  * Calculate net arbitrage profit for a single buy→sell pair.
  * @param {string} coin
  * @param {string} buyExchange
@@ -344,8 +373,8 @@ const calcPairProfit = (coin, buyExchange, buyPriceUSD, sellExchange, sellPriceU
     netProfitRp: Math.round(netProfitRp),
     isProfitable: netProfitPct > 0,
     isLocalRoute,
-    buyAffiliateUrl: AFFILIATE_LINKS[buyExchange] ?? '#',
-    sellAffiliateUrl: AFFILIATE_LINKS[sellExchange] ?? '#',
+    buyAffiliateUrl: getTradeUrl(buyExchange, coin),
+    sellAffiliateUrl: getTradeUrl(sellExchange, coin),
     timestamp: Date.now(),
   };
 };
