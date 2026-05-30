@@ -11,7 +11,14 @@ const cleanEnvVar = (val) => {
   return val.trim().replace(/[\r\n]/g, '');
 };
 
-const isProduction = cleanEnvVar(process.env.NODE_ENV) === 'production';
+// MIDTRANS_ENV override takes priority over NODE_ENV.
+// Set MIDTRANS_ENV=sandbox to use sandbox keys even when NODE_ENV=production.
+// Set MIDTRANS_ENV=production for live payments.
+// If MIDTRANS_ENV is not set, falls back to NODE_ENV.
+const midtransEnvOverride = cleanEnvVar(process.env.MIDTRANS_ENV);
+const isProduction = midtransEnvOverride
+  ? midtransEnvOverride === 'production'
+  : cleanEnvVar(process.env.NODE_ENV) === 'production';
 
 const MIDTRANS_SERVER_KEY = isProduction
   ? cleanEnvVar(process.env.MIDTRANS_SERVER_KEY_PRODUCTION || process.env.MIDTRANS_SERVER_KEY)
@@ -34,7 +41,7 @@ export const MIDTRANS_API_BASE_URL = isProduction
 export const MIDTRANS_ENV = isProduction ? 'production' : 'sandbox';
 export const MIDTRANS_CLIENT_KEY_EXPORT = MIDTRANS_CLIENT_KEY;
 
-log.info(`[Midtrans] Initialized | env=${MIDTRANS_ENV} | clientKey=${MIDTRANS_CLIENT_KEY?.substring(0, 20)}...`);
+log.info(`[Midtrans] Initialized | env=${MIDTRANS_ENV} | source=${midtransEnvOverride ? 'MIDTRANS_ENV override' : 'NODE_ENV fallback'} | clientKey=${MIDTRANS_CLIENT_KEY?.substring(0, 20)}...`);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
