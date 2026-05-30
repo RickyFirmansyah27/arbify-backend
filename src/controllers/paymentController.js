@@ -128,7 +128,6 @@ export const PaymentController = {
           provider:     'midtrans',
           snap_token:   midtransResult.snap_token,
           redirect_url: midtransResult.redirect_url,
-          env:          MIDTRANS_ENV, // 'sandbox' or 'production' — from MIDTRANS_ENV override
         });
       } catch (midtransErr) {
         log.warn(`⚠️ Midtrans gagal (${midtransErr.message}) — mencoba DOKU sebagai fallback...`);
@@ -151,7 +150,6 @@ export const PaymentController = {
         amount,
         provider:    'doku',
         payment_url: dokuResult.payment_url,
-        env:         dokuResult.env,
       });
 
     } catch (err) {
