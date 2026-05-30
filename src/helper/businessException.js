@@ -3,6 +3,7 @@ export const BusinessException = {
     return {
       statusCode: 200,
       status: true,
+      success: true,
       data,
       message
     };
@@ -12,6 +13,7 @@ export const BusinessException = {
     return {
       statusCode: 201,
       status: true,
+      success: true,
       message
     };
   },
@@ -20,6 +22,7 @@ export const BusinessException = {
     return {
       statusCode: 400,
       status: false,
+      success: false,
       error: message,
       errors
     };
@@ -29,6 +32,7 @@ export const BusinessException = {
     return {
       statusCode: 500,
       status: false,
+      success: false,
       error: message
     };
   },
@@ -37,6 +41,7 @@ export const BusinessException = {
     return {
       statusCode: 401,
       status: false,
+      success: false,
       error: message
     };
   },
@@ -45,6 +50,7 @@ export const BusinessException = {
     return {
       statusCode: 403,
       status: false,
+      success: false,
       error: message
     };
   },
@@ -53,6 +59,7 @@ export const BusinessException = {
     return {
       statusCode: 404,
       status: false,
+      success: false,
       error: message
     };
   }
