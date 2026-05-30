@@ -16,4 +16,5 @@ marketRoute.get('/allocator', optionalAuth, MarketController.getCapitalAllocatio
 marketRoute.get('/whale-alerts', optionalAuth, MarketController.getWhaleAlerts);
 marketRoute.get('/funding', optionalAuth, MarketController.getFundingRates);
 marketRoute.get('/liquidations', optionalAuth, MarketController.getLiquidations);
+marketRoute.get('/slippage', optionalAuth, MarketController.getSlippageEstimation);
 

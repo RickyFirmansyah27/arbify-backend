@@ -10,7 +10,7 @@ const log = Logger.with('Scanner');
  * Per-exchange trading fee rates (maker/taker).
  * @type {Record<string, number>}
  */
-const EXCHANGE_FEE = {
+export const EXCHANGE_FEE = {
   binance: 0.001,     // 0.10%
   bybit: 0.001,       // 0.10%
   gateio: 0.002,      // 0.20%
@@ -36,7 +36,7 @@ const BIFAST_FEE_IDR = 2500;
  * - Tiap exchange bisa berbeda sedikit; nilai ini adalah rata-rata konservatif
  * - Perbarui secara berkala karena fee berubah mengikuti kondisi jaringan
  */
-const WITHDRAWAL_FEES_USD = {
+export const WITHDRAWAL_FEES_USD = {
   // ── Tier 1 — High Liquidity ───────────────────────────────────────────
   btc:   15.0,  // Bitcoin (BTC Native) — mahal karena block space premium
   eth:    6.0,  // Ethereum (ERC-20) — gas fee fluktuatif, estimasi konservatif

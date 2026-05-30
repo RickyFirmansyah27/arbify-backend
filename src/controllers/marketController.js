@@ -6,6 +6,7 @@ import { GetFundingRates } from '../service/fundingService.js';
 import { GetLatestLiquidations } from '../service/liquidationService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../helper/logger.js';
+import { calculateSlippage } from '../service/slippageService.js';
 
 const log = Logger.with('MarketController');
 
@@ -199,6 +200,38 @@ export const MarketController = {
     } catch (err) {
       log.error(`Liquidations fetch failed: ${err.message}`);
       return BaseResponse(c, `Failed to fetch liquidations: ${err.message}`, 'internalServerError');
+    }
+  },
+
+  getSlippageEstimation: async (c) => {
+    try {
+      const user = c.get('user');
+      const userRole = user ? user.role : 'FREE';
+
+      if (userRole === 'FREE' || userRole === 'STARTER') {
+        return BaseResponse(c, 'Gagal menghitung slippage. Fitur ini memerlukan paket langganan minimal tier PRO.', 'forbidden');
+      }
+
+      const coin = c.req.query('coin');
+      const buyExchange = c.req.query('buyExchange');
+      const sellExchange = c.req.query('sellExchange');
+      const capitalUsd = parseFloat(c.req.query('capitalUsd')) || 10000;
+
+      if (!coin || !buyExchange || !sellExchange) {
+        return BaseResponse(c, 'Parameter coin, buyExchange, dan sellExchange wajib dikirim.', 'badRequest');
+      }
+
+      const usdIdrRate = GetCachedUSDIDR();
+      const result = await calculateSlippage(coin, buyExchange, sellExchange, capitalUsd, usdIdrRate);
+
+      if (!result.success) {
+        return BaseResponse(c, result.message, 'badRequest');
+      }
+
+      return BaseResponse(c, 'Berhasil menghitung estimasi slippage order book.', 'success', result);
+    } catch (err) {
+      log.error(`Slippage calculation failed: ${err.message}`);
+      return BaseResponse(c, `Gagal menghitung slippage: ${err.message}`, 'internalServerError');
     }
   }
 };

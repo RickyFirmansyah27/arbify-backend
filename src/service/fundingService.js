@@ -20,7 +20,9 @@ const fetchRatesFromBinance = async () => {
     if (Array.isArray(res.data)) {
       return res.data.map(item => ({
         symbol: item.symbol.toUpperCase(),
-        fundingRate: parseFloat(item.lastFundingRate || 0)
+        fundingRate: parseFloat(item.lastFundingRate || 0),
+        markPrice: parseFloat(item.markPrice || 0),
+        indexPrice: parseFloat(item.indexPrice || 0)
       }));
     }
   } catch (err) {
@@ -36,7 +38,9 @@ const fetchRatesFromBybit = async () => {
     if (Array.isArray(list)) {
       return list.map(item => ({
         symbol: item.symbol.toUpperCase(),
-        fundingRate: parseFloat(item.fundingRate || 0)
+        fundingRate: parseFloat(item.fundingRate || 0),
+        markPrice: parseFloat(item.markPrice || item.lastPrice || 0),
+        indexPrice: parseFloat(item.indexPrice || item.lastPrice || 0)
       }));
     }
   } catch (err) {
@@ -57,7 +61,9 @@ const fetchRatesFromGateio = async () => {
         .map(item => ({
           // Gate.io format: "BTC_USDT" → convert ke "BTCUSDT" agar konsisten
           symbol: item.contract.replace('_', '').toUpperCase(),
-          fundingRate: parseFloat(item.funding_rate || 0)
+          fundingRate: parseFloat(item.funding_rate || 0),
+          markPrice: parseFloat(item.mark_price || item.last_price || 0),
+          indexPrice: parseFloat(item.index_price || item.last_price || 0)
         }));
     }
   } catch (err) {
@@ -96,11 +102,17 @@ export const GetFundingRates = async () => {
     binanceData.forEach(item => {
       if (item.symbol.endsWith('USDT')) {
         const coin = item.symbol.replace('USDT', '').toLowerCase();
+        const mark = item.markPrice;
+        const idx = item.indexPrice;
+        const basis = idx > 0 ? ((mark - idx) / idx) * 100 : 0;
         merged[coin] = {
           coin: coin.toUpperCase(),
           binance: {
             rate: item.fundingRate,
-            apy: parseFloat((item.fundingRate * 3 * 365 * 100).toFixed(2))
+            apy: parseFloat((item.fundingRate * 3 * 365 * 100).toFixed(2)),
+            spot: idx,
+            futures: mark,
+            basis: parseFloat(basis.toFixed(4))
           }
         };
       }
@@ -110,10 +122,16 @@ export const GetFundingRates = async () => {
     bybitData.forEach(item => {
       if (item.symbol.endsWith('USDT')) {
         const coin = item.symbol.replace('USDT', '').toLowerCase();
+        const mark = item.markPrice;
+        const idx = item.indexPrice;
+        const basis = idx > 0 ? ((mark - idx) / idx) * 100 : 0;
         if (!merged[coin]) merged[coin] = { coin: coin.toUpperCase() };
         merged[coin].bybit = {
           rate: item.fundingRate,
-          apy: parseFloat((item.fundingRate * 3 * 365 * 100).toFixed(2))
+          apy: parseFloat((item.fundingRate * 3 * 365 * 100).toFixed(2)),
+          spot: idx,
+          futures: mark,
+          basis: parseFloat(basis.toFixed(4))
         };
       }
     });
@@ -122,10 +140,16 @@ export const GetFundingRates = async () => {
     gateioData.forEach(item => {
       if (item.symbol.endsWith('USDT')) {
         const coin = item.symbol.replace('USDT', '').toLowerCase();
+        const mark = item.markPrice;
+        const idx = item.indexPrice;
+        const basis = idx > 0 ? ((mark - idx) / idx) * 100 : 0;
         if (!merged[coin]) merged[coin] = { coin: coin.toUpperCase() };
         merged[coin].gateio = {
           rate: item.fundingRate,
-          apy: parseFloat((item.fundingRate * 3 * 365 * 100).toFixed(2))
+          apy: parseFloat((item.fundingRate * 3 * 365 * 100).toFixed(2)),
+          spot: idx,
+          futures: mark,
+          basis: parseFloat(basis.toFixed(4))
         };
       }
     });
@@ -155,10 +179,19 @@ export const GetFundingRates = async () => {
           coin: data.coin,
           binanceRate: data.binance?.rate ?? null,
           binanceApy,
+          binanceSpot: data.binance?.spot ?? null,
+          binanceFutures: data.binance?.futures ?? null,
+          binanceBasis: data.binance?.basis ?? null,
           bybitRate: data.bybit?.rate ?? null,
           bybitApy,
+          bybitSpot: data.bybit?.spot ?? null,
+          bybitFutures: data.bybit?.futures ?? null,
+          bybitBasis: data.bybit?.basis ?? null,
           gateioRate: data.gateio?.rate ?? null,
           gateioApy,
+          gateioSpot: data.gateio?.spot ?? null,
+          gateioFutures: data.gateio?.futures ?? null,
+          gateioBasis: data.gateio?.basis ?? null,
           spreadApy,    // selisih APY max-min antar exchange (peluang arbitrase cross-exchange)
           bestExchange  // exchange dengan APY tertinggi untuk short futures
         };
