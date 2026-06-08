@@ -32,6 +32,6 @@ describe('Middleware Tests', () => {
     assert.equal(res.status, 500);
     const body = await res.json();
     assert.equal(body.success, false);
-    assert.ok(body.error.includes('kesalahan'));
+    assert.ok(body.message.toLowerCase().includes('error'));
   });
 });

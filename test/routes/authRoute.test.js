@@ -1,6 +1,6 @@
 import { describe, it, before, after } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { setupTestDb, seedTestDb, closeTestDb, getTestDbClient } from '../helper/dbHelper.js';
+import { setupTestDb, seedTestDb, closeTestDb } from '../helper/dbHelper.js';
 import { setupExchangeMock } from '../helper/exchangeMock.js';
 import { requestApp } from '../helper/httpHelper.js';
 
@@ -50,13 +50,6 @@ describe('Auth API Endpoints Tests', () => {
   });
 
   it('should login with valid credentials', async () => {
-    const client = getTestDbClient();
-    const userRes = await client.execute({
-      sql: "UPDATE users SET password_hash = ? WHERE username = ?",
-      args: ['v2:salt:mockpasswordhash', 'free_user']
-    });
-    if (!userRes) await seedTestDb();
-
     const res = await requestApp('POST', '/api/auth/login', {
       username: 'free_user',
       password: 'password123'
