@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { sign } from 'hono/jwt';
+import { setCookie, deleteCookie } from 'hono/cookie';
 import { JWT_SECRET, HASH_VERSION } from '../config/authConfig.js';
 import {
   CreateUser, CreateUserWithVerification, GetUserByUsername, GetUserByEmail, UpdateUserRole,
@@ -161,6 +162,15 @@ export const AuthController = {
         },
         JWT_SECRET
       );
+
+      const cookieMaxAge = 60 * 60 * 24;
+      setCookie(c, 'token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'Strict',
+        path: '/',
+        maxAge: cookieMaxAge,
+      });
 
       const result = {
         token,
@@ -350,9 +360,10 @@ export const AuthController = {
       const token = c.get('token');
       const payload = c.get('tokenPayload');
       if (token && payload?.exp) {
-        BlacklistToken(token, payload.exp);
+        await BlacklistToken(token, payload.exp);
         log.info(`Token blacklisted for user ${c.get('user')?.username} (exp: ${payload.exp})`);
       }
+      deleteCookie(c, 'token', { path: '/' });
       return BaseResponse(c, 'Logout berhasil. Sesi Anda telah diakhiri.', 'success');
     } catch (err) {
       log.error(`Logout error: ${err.message}`);

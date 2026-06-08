@@ -1,47 +1,51 @@
-/**
- * In-memory JWT token blacklist for server-side logout invalidation.
- * Stores the expiry time of each blacklisted token to auto-purge expired entries.
- *
- * Limitation: Restarting the server clears the blacklist (tokens become valid again until
- * their natural expiry). For persistent revocation across restarts, use Redis.
- * Current risk is acceptable for MVP: tokens expire in 24h anyway.
- */
+import { getRedis, KEY_TTL } from '../config/redis.js';
 
-const log = { info: (msg) => console.info(`[TokenBlacklist] ${msg}`) };
+const PREFIX = 'blacklist:';
 
-/** @type {Map<string, number>} token → expiry timestamp (ms) */
-const blacklist = new Map();
+const inMemoryBlacklist = new Set();
 
-// Cleanup expired tokens every 10 minutes to prevent memory leak
-setInterval(() => {
-  const now = Date.now();
-  let purged = 0;
-  for (const [token, exp] of blacklist.entries()) {
-    if (now > exp) {
-      blacklist.delete(token);
-      purged++;
+const redisKey = (token) => `${PREFIX}${token}`;
+
+export const BlacklistToken = async (token, exp) => {
+  if (!token) return;
+
+  const r = getRedis();
+  if (r) {
+    try {
+      const ttl = Math.max(60, (exp * 1000 - Date.now()) / 1000);
+      await r.setex(redisKey(token), Math.floor(ttl), '1');
+      return;
+    } catch {
+      // fallback to in-memory
     }
   }
-  if (purged > 0) {
-    log.info(`Purged ${purged} expired tokens from blacklist. Active: ${blacklist.size}`);
+
+  inMemoryBlacklist.add(token);
+  const ttl = exp * 1000 - Date.now();
+  if (ttl > 0) {
+    setTimeout(() => inMemoryBlacklist.delete(token), ttl);
   }
-}, 10 * 60 * 1000);
-
-/**
- * Blacklist a token. The expiry is taken from the JWT payload.
- * @param {string} token - Raw JWT token string
- * @param {number} exp - JWT exp claim (Unix seconds)
- */
-export const BlacklistToken = (token, exp) => {
-  const expiryMs = exp * 1000;
-  blacklist.set(token, expiryMs);
 };
 
-/**
- * Check if a token has been revoked.
- * @param {string} token
- * @returns {boolean}
- */
-export const IsTokenBlacklisted = (token) => {
-  return blacklist.has(token);
+export const IsTokenBlacklisted = async (token) => {
+  if (!token) return false;
+
+  if (inMemoryBlacklist.has(token)) return true;
+
+  const r = getRedis();
+  if (r) {
+    try {
+      const exists = await r.exists(redisKey(token));
+      if (exists) {
+        inMemoryBlacklist.add(token);
+        return true;
+      }
+    } catch {
+      // fallback to in-memory check
+    }
+  }
+
+  return false;
 };
+
+export const getBlacklistSize = () => inMemoryBlacklist.size;

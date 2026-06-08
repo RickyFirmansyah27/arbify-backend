@@ -10,6 +10,7 @@ import { router } from './routes/index.js';
 import { Logger } from './helper/logger.js';
 import { checkDbHealth } from './service/dbService.js';
 import { runStartupChecks } from './service/startupService.js';
+import { redisPing } from './config/redis.js';
 
 const log = Logger.with('Arbify');
 const PORT = process.env.PORT || 8080;
@@ -37,18 +38,14 @@ app.use('*', cors({
 app.use("*", httpLogger);
 app.get('/api/health', async (c) => {
   const dbConnected = await checkDbHealth();
-  if (!dbConnected) {
-    return c.json({
-      status: 'DOWN',
-      database: 'OFFLINE',
-      timestamp: new Date().toISOString()
-    }, 503);
-  }
+  const redisConnected = await redisPing();
+  const isUp = dbConnected;
   return c.json({
-    status: 'UP',
-    database: 'ONLINE',
+    status: isUp ? 'UP' : 'DOWN',
+    database: dbConnected ? 'ONLINE' : 'OFFLINE',
+    redis: redisConnected ? 'ONLINE' : 'OFFLINE',
     timestamp: new Date().toISOString()
-  }, 200);
+  }, isUp ? 200 : 503);
 });
 
 app.route('/api', router);

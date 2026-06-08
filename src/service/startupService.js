@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { Logger } from '../helper/logger.js';
 import { checkDbHealth, RunMigration } from './dbService.js';
 import { startAllSchedulers, stopAllSchedulers } from './schedulerService.js';
+import { redisPing } from '../config/redis.js';
 
 const log = Logger.with('StartupService');
 
@@ -42,6 +43,14 @@ export const runStartupChecks = async () => {
     } catch (err) {
       log.error(`⚠️ [MIGRATION] Migration failed on startup: ${err.message}`);
     }
+  }
+
+  // ─── Redis connectivity check ────────────────────────────────────────────
+  const redisConnected = await redisPing();
+  if (redisConnected) {
+    log.info('Redis connection successful');
+  } else {
+    log.warn('⚠️ [REDIS] Redis is not configured or unreachable — rate limiting & token blacklist will fall back to in-memory');
   }
 
   // ─── Start background schedulers ─────────────────────────────────────────────
