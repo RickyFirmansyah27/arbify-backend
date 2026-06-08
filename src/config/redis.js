@@ -16,12 +16,23 @@ const KEY_TTL = {
   FEES: 86400,
 };
 
+const MONTHLY_LIMIT = 500000;
+const WARN_THRESHOLD = 0.8;
+const cmdCounts = {};
+let warned = false;
+
 const estimateCmdCount = (operation) => {
-  const counts = {
-    cmd: { allowed: 500000, warnAt: 0.8 },
-  };
-  log.debug(`Redis command executed: ${operation}`);
+  cmdCounts[operation] = (cmdCounts[operation] || 0) + 1;
+  const total = Object.values(cmdCounts).reduce((a, b) => a + b, 0);
+  if (total > MONTHLY_LIMIT * WARN_THRESHOLD && !warned) {
+    warned = true;
+    log.warn(`Redis command usage at ${Math.round(total / MONTHLY_LIMIT * 100)}% of monthly limit (${MONTHLY_LIMIT}). Approaching free tier cap.`);
+  }
 };
+
+export const getCmdCounts = () => ({ ...cmdCounts });
+
+export const getTotalCmdCount = () => Object.values(cmdCounts).reduce((a, b) => a + b, 0);
 
 const createKey = (suffix) => `${PREFIX}${suffix}`;
 
@@ -61,18 +72,14 @@ export const redisGet = async (key) => {
   }
 };
 
-export const redisSet = async (key, value, ttl = null) => {
+export const redisSetex = async (key, ttl, value) => {
   const r = getRedis();
   if (!r) return;
   try {
-    estimateCmdCount('set');
-    if (ttl) {
-      await r.setex(createKey(key), ttl, value);
-    } else {
-      await r.set(createKey(key), value);
-    }
+    estimateCmdCount('setex');
+    await r.setex(createKey(key), ttl, value);
   } catch (err) {
-    log.error(`Redis set error (${key}): ${err.message}`);
+    log.error(`Redis setex error (${key}): ${err.message}`);
   }
 };
 
@@ -87,76 +94,23 @@ export const redisDel = async (key) => {
   }
 };
 
-export const redisSadd = async (key, member) => {
+export const redisExists = async (key) => {
   const r = getRedis();
   if (!r) return 0;
   try {
-    estimateCmdCount('sadd');
-    return await r.sadd(createKey(key), member);
+    estimateCmdCount('exists');
+    return await r.exists(createKey(key));
   } catch (err) {
-    log.error(`Redis sadd error (${key}): ${err.message}`);
+    log.error(`Redis exists error (${key}): ${err.message}`);
     return 0;
   }
 };
 
-export const redisSismember = async (key, member) => {
+export const redisMulti = () => {
   const r = getRedis();
-  if (!r) return 0;
-  try {
-    estimateCmdCount('sismember');
-    return await r.sismember(createKey(key), member);
-  } catch (err) {
-    log.error(`Redis sismember error (${key}): ${err.message}`);
-    return 0;
-  }
-};
-
-export const redisZadd = async (key, score, member) => {
-  const r = getRedis();
-  if (!r) return 0;
-  try {
-    estimateCmdCount('zadd');
-    return await r.zadd(createKey(key), { score, member });
-  } catch (err) {
-    log.error(`Redis zadd error (${key}): ${err.message}`);
-    return 0;
-  }
-};
-
-export const redisZremrangebyscore = async (key, min, max) => {
-  const r = getRedis();
-  if (!r) return 0;
-  try {
-    estimateCmdCount('zremrangebyscore');
-    return await r.zremrangebyscore(createKey(key), min, max);
-  } catch (err) {
-    log.error(`Redis zremrangebyscore error (${key}): ${err.message}`);
-    return 0;
-  }
-};
-
-export const redisZcount = async (key, min, max) => {
-  const r = getRedis();
-  if (!r) return 0;
-  try {
-    estimateCmdCount('zcount');
-    return await r.zcount(createKey(key), min, max);
-  } catch (err) {
-    log.error(`Redis zcount error (${key}): ${err.message}`);
-    return 0;
-  }
-};
-
-export const redisExpire = async (key, ttl) => {
-  const r = getRedis();
-  if (!r) return 0;
-  try {
-    estimateCmdCount('expire');
-    return await r.expire(createKey(key), ttl);
-  } catch (err) {
-    log.error(`Redis expire error (${key}): ${err.message}`);
-    return 0;
-  }
+  if (!r) return null;
+  estimateCmdCount('multi');
+  return r.multi();
 };
 
 export const redisPing = async () => {

@@ -57,7 +57,7 @@ const checkRedis = async (prefix, ip, maxRequests, windowMs) => {
     const results = await multi.exec();
 
     const count = results[2] || 0;
-    if (count > maxRequests) {
+    if (typeof count === 'number' && count > maxRequests) {
       return false;
     }
     return true;
