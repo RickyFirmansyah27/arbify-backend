@@ -36,6 +36,26 @@ export const getTotalCmdCount = () => Object.values(cmdCounts).reduce((a, b) => 
 
 const createKey = (suffix) => `${PREFIX}${suffix}`;
 
+const normalizeUpstashUrl = (rawUrl) => {
+  if (!rawUrl) return { url: '', token: '' };
+
+  // Already HTTPS — use as-is
+  if (rawUrl.startsWith('https://') || rawUrl.startsWith('http://')) {
+    return { url: rawUrl, token: REDIS_TOKEN };
+  }
+
+  // Parse rediss://default:TOKEN@HOST:PORT
+  const match = rawUrl.match(/rediss:\/\/default:([^@]+)@([^:]+?)(?::\d+)?$/);
+  if (match) {
+    return {
+      url: `https://${match[2]}`,
+      token: match[1],
+    };
+  }
+
+  return { url: rawUrl, token: '' };
+};
+
 export const getRedis = () => {
   if (client) return client;
 
@@ -45,11 +65,11 @@ export const getRedis = () => {
   }
 
   try {
-    const url = REDIS_URL;
-    const token = REDIS_TOKEN || (() => {
-      const match = url.match(/rediss:\/\/default:([^@]+)@/);
-      return match ? match[1] : '';
-    })();
+    const { url, token } = normalizeUpstashUrl(REDIS_URL);
+    if (!url) {
+      log.warn('Failed to parse REDIS_URL — Redis disabled');
+      return null;
+    }
 
     client = new Redis({ url, token });
     log.info('Redis client initialized');

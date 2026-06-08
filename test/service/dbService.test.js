@@ -24,9 +24,11 @@ describe('Database Service Tests', () => {
     // Prepopulate first to avoid discarding our tick
     await dbService.ensurePrepopulatedTicks('solusdt');
 
-    const timestamp = String(Date.now() + 5000); // 5 seconds in the future to ensure it's the latest
+    const unixTimestamp = Date.now() + 5000; // 5 seconds in the future to ensure it's the latest
+    const isoTimestamp = new Date(unixTimestamp).toISOString();
+
     const tick = {
-      timestamp,
+      timestamp: isoTimestamp,
       symbol: 'solusdt',
       binance_price: 150.0,
       bybit_price: 151.0,
@@ -47,7 +49,7 @@ describe('Database Service Tests', () => {
     await dbService.InsertTick(tick);
 
     // Insert real-time tick to in-memory store
-    await dbService.InsertRealtimeTick('solusdt', 150.0, timestamp);
+    await dbService.InsertRealtimeTick('solusdt', 150.0, unixTimestamp);
 
     // Query latest tick
     const latest = await dbService.QueryLatestRealtimeTick('solusdt');
