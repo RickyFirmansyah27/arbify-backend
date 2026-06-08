@@ -24,14 +24,15 @@ app.use('*', cors({
   origin: (origin, c) => {
     const allowOrigin = process.env.ALLOW_ORIGIN || c.env?.ALLOW_ORIGIN || '*';
     if (allowOrigin === '*') {
-      return '*';
+      return origin || '*';
     }
     const allowedOrigins = allowOrigin.split(',').map((o) => o.trim());
     if (origin && allowedOrigins.includes(origin)) {
       return origin;
     }
-    return allowedOrigins[0]; // fallback to the first listed origin
-  }
+    return allowedOrigins[0] || '*';
+  },
+  credentials: true
 }));
 
 // Core request logging middleware

@@ -2,11 +2,13 @@ import { SubscribeToTicks, UnsubscribeFromTicks } from '../service/binanceServic
 import { FetchWhaleAlertsLive } from '../service/whaleAlertService.js';
 import { Logger } from '../helper/logger.js';
 import { COIN_KEYS } from '../config/coinConfig.js';
+import { GetCachedScan, GetOpportunitiesForCoin } from '../service/scannerService.js';
 
 const log = Logger.with('StreamController');
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || '*';
 
 const VALID_SYMBOLS = new Set(COIN_KEYS.map((k) => `${k}usdt`));
+const FREE_COINS = new Set(['btc', 'eth', 'bnb']);
 
 export const StreamController = {
   streamTicks: (c) => {
@@ -183,6 +185,113 @@ export const StreamController = {
               clearTimeout(timeoutId);
             }
             activeTimeouts.clear();
+          });
+        },
+      }),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+          'Connection': 'keep-alive',
+          'X-Accel-Buffering': 'no',
+          'Access-Control-Allow-Origin': ALLOW_ORIGIN,
+          'Access-Control-Allow-Methods': 'GET, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        },
+      }
+    );
+  },
+
+  streamOpportunities: (c) => {
+    const user = c.get('user');
+    const userRole = user ? user.role : 'FREE';
+    const isOwner = user?.username === 'owner';
+    const effectiveRole = isOwner ? 'ELITE' : userRole;
+
+    const coinParam = c.req.query('coin');
+    const coin = coinParam ? coinParam.toLowerCase() : null;
+    const localOnly = c.req.query('localOnly') === 'true';
+    const limit = c.req.query('limit');
+    const maxLimit = limit ? Math.min(parseInt(limit), 100) : 20;
+
+    log.info(`SSE client connected for Opportunities. Role: ${effectiveRole}, coin: ${coin}, localOnly: ${localOnly}, limit: ${maxLimit}`);
+
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          const encode = (data) => new TextEncoder().encode(data);
+          let lastSentTimestamp = 0;
+
+          // Helper to fetch and filter opportunities
+          const getFilteredOpportunities = () => {
+            const scan = GetCachedScan();
+            if (!scan) return null;
+
+            let opportunities = scan.topOpportunities;
+
+            if (coin) {
+              opportunities = GetOpportunitiesForCoin(coin);
+            }
+
+            // FREE tier restriction: Only return 3 specific coins (BTC, ETH, BNB)
+            if (effectiveRole === 'FREE') {
+              opportunities = opportunities.filter((op) => FREE_COINS.has(op.coin.toLowerCase()));
+            }
+
+            // Local-only filter
+            if (localOnly) {
+              opportunities = opportunities.filter((op) => op.isLocalRoute);
+            }
+
+            return {
+              scanTimestamp: scan.scanTimestamp,
+              opportunities: opportunities.slice(0, maxLimit)
+            };
+          };
+
+          // Send initial payload immediately
+          const initial = getFilteredOpportunities();
+          if (initial) {
+            controller.enqueue(
+              encode(`data: ${JSON.stringify({ type: 'opportunities', ...initial })}\n\n`)
+            );
+            lastSentTimestamp = initial.scanTimestamp;
+          } else {
+            controller.enqueue(
+              encode(`data: ${JSON.stringify({ type: 'opportunities', opportunities: [], scanTimestamp: Date.now() })}\n\n`)
+            );
+          }
+
+          // Poll scannerCache in-memory every 2 seconds
+          const pollInterval = setInterval(() => {
+            try {
+              const current = getFilteredOpportunities();
+              if (current && current.scanTimestamp !== lastSentTimestamp) {
+                controller.enqueue(
+                  encode(`data: ${JSON.stringify({ type: 'opportunities', ...current })}\n\n`)
+                );
+                lastSentTimestamp = current.scanTimestamp;
+              }
+            } catch {
+              clearInterval(pollInterval);
+            }
+          }, 2000);
+
+          // Heartbeat to keep connection alive
+          const heartbeat = setInterval(() => {
+            try {
+              controller.enqueue(encode(`: heartbeat\n\n`));
+            } catch {
+              clearInterval(heartbeat);
+              clearInterval(pollInterval);
+            }
+          }, 15000);
+
+          c.req.raw.signal?.addEventListener('abort', () => {
+            log.info(`SSE client disconnected from Opportunities`);
+            clearInterval(pollInterval);
+            clearInterval(heartbeat);
           });
         },
       }),
