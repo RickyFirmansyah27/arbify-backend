@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { setupTestDb, seedTestDb, getTestDbClient, closeTestDb } from './helper/dbHelper.js';
 import { setupExchangeMock } from './helper/exchangeMock.js';
 import { requestApp } from './helper/httpHelper.js';
-import { tokocryptoClient } from '../src/config/axiosClient.js';
+import { tokocryptoClient, binanceClient } from '../src/config/axiosClient.js';
 
 describe('Test Infrastructure Setup Verification', () => {
   before(async () => {
@@ -42,6 +42,10 @@ describe('Test Infrastructure Setup Verification', () => {
     const btcTicker = res.data.find(item => item.symbol === 'BTCUSDT');
     assert.ok(btcTicker);
     assert.equal(btcTicker.bidPrice, '59998');
+
+    const bRes = await binanceClient.get('/klines?symbol=BTCUSDT');
+    assert.equal(bRes.status, 200);
+    assert.ok(Array.isArray(bRes.data));
   });
 
   it('should handle Hono request via requestApp helper', async () => {

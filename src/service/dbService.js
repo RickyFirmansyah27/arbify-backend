@@ -40,6 +40,11 @@ export const CloseDbClient = () => {
 // In-memory store for realtime ticks to avoid Turso cloud database write/read overload
 const realtimeTicksStore = new Map(); // symbol -> Array of { timestamp, symbol, price, received_at }
 
+export const ClearRealtimeTicksStore = () => {
+  realtimeTicksStore.clear();
+  prepopulatedSymbols.clear();
+};
+
 export const InsertTick = async (tick) => {
   const received_at = new Date().toISOString();
   return await client.execute({

@@ -1,7 +1,7 @@
 import { createClient } from '@libsql/client';
 import { config } from '../../src/config/globalConfig.js';
 import { DROP_AND_CREATE_TABLES } from '../../src/queries/dbQueries.js';
-import { RunMigration, CloseDbClient } from '../../src/service/dbService.js';
+import { RunMigration, CloseDbClient, ClearRealtimeTicksStore } from '../../src/service/dbService.js';
 
 let testClient;
 
@@ -48,6 +48,9 @@ export const setupTestDb = async () => {
   for (const sql of statements) {
     await client.execute(sql);
   }
+
+  // Clear in-memory realtime ticks store for test isolation
+  ClearRealtimeTicksStore();
 
   // Run migrations
   await RunMigration();
