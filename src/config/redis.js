@@ -1,5 +1,6 @@
 import { Redis } from '@upstash/redis';
 import { Logger } from '../helper/logger.js';
+import { config } from './globalConfig.js';
 
 const log = Logger.with('Redis');
 
@@ -16,8 +17,8 @@ const KEY_TTL = {
   FEES: 86400,
 };
 
-const MONTHLY_LIMIT = 500000;
-const WARN_THRESHOLD = 0.8;
+const MONTHLY_LIMIT = config.redis.monthlyLimit;
+const WARN_THRESHOLD = config.redis.warnThreshold;
 const cmdCounts = {};
 let warned = false;
 
@@ -88,29 +89,31 @@ export const redisGet = async (key) => {
     return await r.get(createKey(key));
   } catch (err) {
     log.error(`Redis get error (${key}): ${err.message}`);
-    return null;
+    throw err;
   }
 };
 
 export const redisSetex = async (key, ttl, value) => {
   const r = getRedis();
-  if (!r) return;
+  if (!r) throw new Error('Redis client not available');
   try {
     estimateCmdCount('setex');
     await r.setex(createKey(key), ttl, value);
   } catch (err) {
     log.error(`Redis setex error (${key}): ${err.message}`);
+    throw err;
   }
 };
 
 export const redisDel = async (key) => {
   const r = getRedis();
-  if (!r) return;
+  if (!r) throw new Error('Redis client not available');
   try {
     estimateCmdCount('del');
     await r.del(createKey(key));
   } catch (err) {
     log.error(`Redis del error (${key}): ${err.message}`);
+    throw err;
   }
 };
 
@@ -122,7 +125,7 @@ export const redisExists = async (key) => {
     return await r.exists(createKey(key));
   } catch (err) {
     log.error(`Redis exists error (${key}): ${err.message}`);
-    return 0;
+    throw err;
   }
 };
 

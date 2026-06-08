@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
 import { PaymentController } from '../controllers/paymentController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
+import { strictRateLimiter } from '../middleware/rateLimiter.js';
 
 export const paymentRoute = new Hono();
 
-// Protected: user must be authenticated to create a checkout
-paymentRoute.post('/checkout', requireAuth, PaymentController.createCheckout);
+// Protected: user must be authenticated to create a checkout, rate limited strictly
+paymentRoute.post('/checkout', strictRateLimiter(), requireAuth, PaymentController.createCheckout);
 
 // Public: Midtrans sends webhook notifications here (no auth — verified by signature)
 paymentRoute.post('/midtrans-notify', PaymentController.midtransNotify);

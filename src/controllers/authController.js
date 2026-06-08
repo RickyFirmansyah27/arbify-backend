@@ -3,10 +3,10 @@ import { sign } from 'hono/jwt';
 import { setCookie, deleteCookie } from 'hono/cookie';
 import { JWT_SECRET, HASH_VERSION } from '../config/authConfig.js';
 import {
-  CreateUser, CreateUserWithVerification, GetUserByUsername, GetUserByEmail, UpdateUserRole,
+  CreateUserWithVerification, GetUserByUsername, GetUserByEmail, UpdateUserRole,
   UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick,
   UpdateUserOnboardingCompleted,
-  SetEmailVerificationToken, GetUserByVerificationToken, MarkEmailVerified,
+  GetUserByVerificationToken, MarkEmailVerified,
 } from '../service/dbService.js';
 import { sendVerificationEmail } from '../service/emailService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
@@ -173,7 +173,6 @@ export const AuthController = {
       });
 
       const result = {
-        token,
         user: {
           id: user.id,
           username: user.username,

@@ -1,5 +1,6 @@
 import { Logger } from '../helper/logger.js';
 import { getRedis } from '../config/redis.js';
+import { config } from '../config/globalConfig.js';
 
 const log = Logger.with('RateLimiter');
 
@@ -10,8 +11,11 @@ const inMemoryStores = {
 
 const cleanupInterval = globalThis.setInterval(() => {
   const now = Date.now();
-  const windowMs = 60000;
-  for (const store of [inMemoryStores.general, inMemoryStores.auth]) {
+  const generalWindow = config.rateLimit.general.windowMs;
+  const authWindow = config.rateLimit.auth.windowMs;
+
+  for (const [storeName, store] of [['general', inMemoryStores.general], ['auth', inMemoryStores.auth]]) {
+    const windowMs = storeName === 'general' ? generalWindow : authWindow;
     for (const [ip, timestamps] of store.entries()) {
       const valid = timestamps.filter((t) => now - t < windowMs);
       if (valid.length === 0) {
@@ -21,7 +25,7 @@ const cleanupInterval = globalThis.setInterval(() => {
       }
     }
   }
-}, 60000);
+}, Math.min(config.rateLimit.general.windowMs, config.rateLimit.auth.windowMs));
 if (cleanupInterval && typeof cleanupInterval.unref === 'function') {
   cleanupInterval.unref();
 }
@@ -70,7 +74,7 @@ const checkRedis = async (prefix, ip, maxRequests, windowMs) => {
   }
 };
 
-const createLimiter = (maxRequests, windowMs = 60000, storeName = 'general') => {
+const createLimiter = (maxRequests, windowMs, storeName = 'general') => {
   const store = inMemoryStores[storeName];
 
   return async (c, next) => {
@@ -115,8 +119,44 @@ const createLimiter = (maxRequests, windowMs = 60000, storeName = 'general') => 
   };
 };
 
-export const rateLimiter = (maxRequests = 120, windowMs = 60000) =>
-  createLimiter(maxRequests, windowMs, 'general');
+const createInMemoryLimiter = (maxRequests, windowMs, storeName = 'general') => {
+  const store = inMemoryStores[storeName];
+
+  return async (c, next) => {
+    if (process.env.NODE_ENV === 'test') {
+      return await next();
+    }
+
+    const clientIp = c.req.header('x-forwarded-for') ||
+                     c.req.header('x-real-ip') ||
+                     '127.0.0.1';
+
+    const allowed = checkInMemory(store, clientIp, maxRequests, windowMs);
+    if (!allowed) {
+      log.warn(`Rate limit exceeded for IP ${clientIp} (in-memory): ${maxRequests} req/${windowMs / 1000}s.`);
+      return c.json(
+        {
+          success: false,
+          statusCode: 429,
+          message: 'Too many requests. Please slow down and try again in 1 minute.',
+        },
+        429
+      );
+    }
+
+    await next();
+  };
+};
+
+export const rateLimiter = (
+  maxRequests = config.rateLimit.general.maxRequests,
+  windowMs = config.rateLimit.general.windowMs
+) => createLimiter(maxRequests, windowMs, 'general');
+
+export const inMemoryRateLimiter = (
+  maxRequests = config.rateLimit.general.maxRequests,
+  windowMs = config.rateLimit.general.windowMs
+) => createInMemoryLimiter(maxRequests, windowMs, 'general');
 
 export const strictRateLimiter = () =>
-  createLimiter(5, 60000, 'auth');
+  createLimiter(config.rateLimit.auth.maxRequests, config.rateLimit.auth.windowMs, 'auth');

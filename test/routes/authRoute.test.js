@@ -57,7 +57,7 @@ describe('Auth API Endpoints Tests', () => {
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.success, true);
-    assert.ok(body.data.token || body.data.user);
+    assert.ok(body.data.user);
   });
 
   it('should reject login with wrong password', async () => {
@@ -74,8 +74,9 @@ describe('Auth API Endpoints Tests', () => {
       username: 'owner',
       password: 'password123'
     });
-    const loginBody = await res.json();
-    const token = loginBody.data?.token;
+    const setCookie = res.headers.get('set-cookie') || '';
+    const match = setCookie.match(/token=([^;]+)/);
+    const token = match ? match[1] : '';
 
     const profileRes = await requestApp('GET', '/api/auth/me', null, {
       'Cookie': `token=${token}`

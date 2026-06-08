@@ -7,6 +7,7 @@ import { GetLatestLiquidations } from '../service/liquidationService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../helper/logger.js';
 import { calculateSlippage } from '../service/slippageService.js';
+import orderBy from 'lodash/orderBy.js';
 
 const log = Logger.with('MarketController');
 
@@ -132,15 +133,19 @@ export const MarketController = {
         totalScore += weight * 2;
       });
 
-      const allocation = Object.entries(exchangeCounts).map(([exchange, score]) => {
-        const percentage = parseFloat(((score / totalScore) * 100).toFixed(2));
-        const amount = parseFloat(((score / totalScore) * capitalIdr).toFixed(2));
-        return {
-          exchange: exchange.charAt(0).toUpperCase() + exchange.slice(1),
-          percentage,
-          amount
-        };
-      }).sort((a, b) => b.percentage - a.percentage);
+      const allocation = orderBy(
+        Object.entries(exchangeCounts).map(([exchange, score]) => {
+          const percentage = parseFloat(((score / totalScore) * 100).toFixed(2));
+          const amount = parseFloat(((score / totalScore) * capitalIdr).toFixed(2));
+          return {
+            exchange: exchange.charAt(0).toUpperCase() + exchange.slice(1),
+            percentage,
+            amount
+          };
+        }),
+        ['percentage'],
+        ['desc']
+      );
 
       return BaseResponse(c, 'Berhasil menghitung rekomendasi alokasi modal.', 'success', allocation);
     } catch (err) {

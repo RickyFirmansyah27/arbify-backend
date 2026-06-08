@@ -9,13 +9,13 @@ import { watchlistRoute } from './watchlistRoute.js';
 import { journalRoute } from './journalRoute.js';
 import { b2bRoute } from './b2bRoute.js';
 
-import { rateLimiter } from '../middleware/rateLimiter.js';
+import { inMemoryRateLimiter } from '../middleware/rateLimiter.js';
 import { optionalAuth } from '../middleware/authMiddleware.js';
 
 export const router = new Hono();
 
-// Apply global rate limiter to all API endpoints (max 120 req/min per client IP)
-router.use('*', rateLimiter());
+// Apply global in-memory rate limiter to all API endpoints (max 120 req/min per client IP)
+router.use('*', inMemoryRateLimiter());
 
 // Mount authentication and payment routes
 router.route('/auth', authRoute);
