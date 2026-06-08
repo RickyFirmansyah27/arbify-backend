@@ -31,6 +31,12 @@ try {
   };
 }
 
+export const CloseDbClient = () => {
+  if (client && typeof client.close === 'function') {
+    client.close();
+  }
+};
+
 // In-memory store for realtime ticks to avoid Turso cloud database write/read overload
 const realtimeTicksStore = new Map(); // symbol -> Array of { timestamp, symbol, price, received_at }
 

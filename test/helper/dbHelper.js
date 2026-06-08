@@ -1,0 +1,76 @@
+import { createClient } from '@libsql/client';
+import { config } from '../../src/config/globalConfig.js';
+import { DROP_AND_CREATE_TABLES } from '../../src/queries/dbQueries.js';
+import { RunMigration, CloseDbClient } from '../../src/service/dbService.js';
+
+let testClient;
+
+export const getTestDbClient = () => {
+  if (!testClient) {
+    testClient = createClient({
+      url: config.db.url || 'file:test.db',
+      authToken: config.db.authToken,
+    });
+  }
+  return testClient;
+};
+
+export const closeTestDb = async () => {
+  if (testClient && typeof testClient.close === 'function') {
+    testClient.close();
+    testClient = null;
+  }
+  CloseDbClient();
+};
+
+export const setupTestDb = async () => {
+  const client = getTestDbClient();
+
+  // Drop tables if they exist
+  const dropTables = [
+    'DROP TABLE IF EXISTS user_watchlist',
+    'DROP TABLE IF EXISTS trade_journal',
+    'DROP TABLE IF EXISTS orders',
+    'DROP TABLE IF EXISTS affiliate_clicks',
+    'DROP TABLE IF EXISTS users',
+    'DROP TABLE IF EXISTS price_ticks'
+  ];
+
+  for (const sql of dropTables) {
+    await client.execute(sql);
+  }
+
+  // Split DROP_AND_CREATE_TABLES by semicolon and execute statement by statement
+  const statements = DROP_AND_CREATE_TABLES.split(';')
+    .map(stmt => stmt.trim())
+    .filter(stmt => stmt.length > 0);
+
+  for (const sql of statements) {
+    await client.execute(sql);
+  }
+
+  // Run migrations
+  await RunMigration();
+};
+
+export const seedTestDb = async () => {
+  const client = getTestDbClient();
+
+  // Seed user: owner (verified)
+  await client.execute({
+    sql: 'INSERT INTO users (username, email, password_hash, role, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    args: ['owner', 'owner@gmail.com', 'v2:salt:mockpasswordhash', 'owner', 1, new Date().toISOString()]
+  });
+
+  // Seed user: free_user (verified)
+  await client.execute({
+    sql: 'INSERT INTO users (username, email, password_hash, role, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    args: ['free_user', 'free@gmail.com', 'v2:salt:mockpasswordhash', 'FREE', 1, new Date().toISOString()]
+  });
+
+  // Seed user: pro_user (verified)
+  await client.execute({
+    sql: 'INSERT INTO users (username, email, password_hash, role, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    args: ['pro_user', 'pro@gmail.com', 'v2:salt:mockpasswordhash', 'PRO', 1, new Date().toISOString()]
+  });
+};

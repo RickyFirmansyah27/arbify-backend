@@ -13,6 +13,10 @@ crypto.db
 crypto.db-journal
 crypto.db-wal
 crypto.db-shm
+test.db
+test.db-journal
+test.db-wal
+test.db-shm
 
 # Logs
 logs

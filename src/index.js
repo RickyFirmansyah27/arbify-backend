@@ -54,15 +54,17 @@ app.notFound((c) => {
   return BaseResponse(c, 'Not Found', 'notFound');
 });
 
-await runStartupChecks();
+if (process.env.NODE_ENV !== 'test') {
+  await runStartupChecks();
 
-// Start the HTTP server
-serve({
-  fetch: app.fetch,
-  port: Number(PORT),
-  hostname: '0.0.0.0',
-}, (info) => {
-  log.info(`Server is running on http://localhost:${info.port}`);
-});
+  // Start the HTTP server
+  serve({
+    fetch: app.fetch,
+    port: Number(PORT),
+    hostname: '0.0.0.0',
+  }, (info) => {
+    log.info(`Server is running on http://localhost:${info.port}`);
+  });
+}
 
 export default app;

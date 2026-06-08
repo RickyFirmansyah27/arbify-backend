@@ -22,6 +22,9 @@ const cleanupInterval = globalThis.setInterval(() => {
     }
   }
 }, 60000);
+if (cleanupInterval && typeof cleanupInterval.unref === 'function') {
+  cleanupInterval.unref();
+}
 
 const redisKey = (prefix, ip) => `ratelimit:${prefix}:${ip}`;
 
