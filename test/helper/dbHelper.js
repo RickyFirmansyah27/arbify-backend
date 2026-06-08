@@ -2,6 +2,7 @@ import { createClient } from '@libsql/client';
 import { config } from '../../src/config/globalConfig.js';
 import { DROP_AND_CREATE_TABLES } from '../../src/queries/dbQueries.js';
 import { RunMigration, CloseDbClient, ClearRealtimeTicksStore } from '../../src/service/dbService.js';
+import { HashPassword } from '../../src/controllers/authController.js';
 
 let testClient;
 
@@ -58,22 +59,23 @@ export const setupTestDb = async () => {
 
 export const seedTestDb = async () => {
   const client = getTestDbClient();
+  const passwordHash = await HashPassword('password123');
 
   // Seed user: owner (verified)
   await client.execute({
     sql: 'INSERT INTO users (username, email, password_hash, role, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    args: ['owner', 'owner@gmail.com', 'v2:salt:mockpasswordhash', 'owner', 1, new Date().toISOString()]
+    args: ['owner', 'owner@gmail.com', passwordHash, 'owner', 1, new Date().toISOString()]
   });
 
   // Seed user: free_user (verified)
   await client.execute({
     sql: 'INSERT INTO users (username, email, password_hash, role, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    args: ['free_user', 'free@gmail.com', 'v2:salt:mockpasswordhash', 'FREE', 1, new Date().toISOString()]
+    args: ['free_user', 'free@gmail.com', passwordHash, 'FREE', 1, new Date().toISOString()]
   });
 
   // Seed user: pro_user (verified)
   await client.execute({
     sql: 'INSERT INTO users (username, email, password_hash, role, email_verified, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-    args: ['pro_user', 'pro@gmail.com', 'v2:salt:mockpasswordhash', 'PRO', 1, new Date().toISOString()]
+    args: ['pro_user', 'pro@gmail.com', passwordHash, 'PRO', 1, new Date().toISOString()]
   });
 };

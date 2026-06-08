@@ -1,0 +1,37 @@
+import { describe, it } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { secureHeaders } from 'hono/secure-headers';
+import { ErrorHandler } from '../../src/middleware/errorHandler.js';
+import { BaseResponse } from '../../src/helper/baseResponse.js';
+
+describe('Middleware Tests', () => {
+  it('should enforce CORS and secure headers', async () => {
+    const app = new Hono();
+    app.use('*', secureHeaders());
+    app.use('*', cors({ origin: '*' }));
+    
+    app.get('/test', (c) => c.text('ok'));
+
+    const res = await app.request('/test');
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get('X-Frame-Options'), 'SAMEORIGIN');
+    assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
+  });
+
+  it('should catch errors with ErrorHandler middleware', async () => {
+    const app = new Hono();
+    app.onError(ErrorHandler);
+    
+    app.get('/error', () => {
+      throw new Error('Test internal server error');
+    });
+
+    const res = await app.request('/error');
+    assert.equal(res.status, 500);
+    const body = await res.json();
+    assert.equal(body.success, false);
+    assert.ok(body.error.includes('kesalahan'));
+  });
+});

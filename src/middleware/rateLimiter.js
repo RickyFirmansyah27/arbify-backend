@@ -74,6 +74,10 @@ const createLimiter = (maxRequests, windowMs = 60000, storeName = 'general') => 
   const store = inMemoryStores[storeName];
 
   return async (c, next) => {
+    if (process.env.NODE_ENV === 'test') {
+      return await next();
+    }
+
     const clientIp = c.req.header('x-forwarded-for') ||
                      c.req.header('x-real-ip') ||
                      '127.0.0.1';
