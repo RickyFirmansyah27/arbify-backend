@@ -3,9 +3,9 @@ import { strict as assert } from 'node:assert';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
-import { ErrorHandler } from '../../src/middleware/errorHandler.js';
-import { BaseResponse } from '../../src/helper/baseResponse.js';
-import { httpLogger } from '../../src/middleware/httpLogger.js';
+import { ErrorHandler } from '../../src/infrastructure/middleware/errorHandler.js';
+import { BaseResponse } from '../../src/shared/utils/baseResponse.js';
+import { httpLogger } from '../../src/infrastructure/middleware/httpLogger.js';
 
 describe('Middleware Tests', () => {
   it('should enforce CORS and secure headers', async () => {

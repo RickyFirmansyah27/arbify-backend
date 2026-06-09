@@ -5,7 +5,7 @@ import { Hono } from 'hono';
 // Force environment to production for rate limit testing
 process.env.NODE_ENV = 'production';
 
-import { rateLimiter, inMemoryRateLimiter } from '../../src/middleware/rateLimiter.js';
+import { rateLimiter, inMemoryRateLimiter } from '../../src/infrastructure/middleware/rateLimiter.js';
 
 describe('Rate Limiter Tests', () => {
   it('should enforce rate limits and use in-memory store fallback', async () => {

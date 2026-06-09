@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { Hono } from 'hono';
-import { cacheMiddleware } from '../../src/middleware/cacheMiddleware.js';
+import { cacheMiddleware } from '../../src/infrastructure/middleware/cacheMiddleware.js';
 
 describe('Cache Middleware Tests', () => {
   it('should cache JSON responses and respect TTL', async () => {
