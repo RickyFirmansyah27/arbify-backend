@@ -13,6 +13,7 @@ export const ErrorHandler = (err, c) => {
       success: false,
       statusCode,
       message,
+      error: message,
     },
     statusCode
   );

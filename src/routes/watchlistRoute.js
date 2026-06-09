@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { WatchlistController } from '../controllers/watchlistController.js';
+import { WatchlistController } from '../adapters/controllers/WatchlistController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 
 export const watchlistRoute = new Hono();

@@ -17,3 +17,7 @@ export const errorResponse = (message = 'An error occurred', statusCode = 500, e
   }
   return payload;
 };
+
+export const BaseResponse = (c, data, message = 'Success', statusCode = 200) => {
+  return c.json(successResponse(data, message), statusCode);
+};

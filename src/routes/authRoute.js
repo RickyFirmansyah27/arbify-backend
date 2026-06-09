@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { AuthController } from '../controllers/authController.js';
+import { AuthController } from '../adapters/controllers/AuthController.js';
 import { requireAuth, optionalAuth } from '../middleware/authMiddleware.js';
 import { strictRateLimiter } from '../middleware/rateLimiter.js';
 import { gmailOnly } from '../middleware/gmailMiddleware.js';

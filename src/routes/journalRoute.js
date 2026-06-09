@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { JournalController } from '../controllers/journalController.js';
+import { JournalController } from '../adapters/controllers/JournalController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 
 export const journalRoute = new Hono();

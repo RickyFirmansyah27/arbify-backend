@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { ArbitrageController } from '../controllers/arbitrageController.js';
+import { ArbitrageController } from '../adapters/controllers/ArbitrageController.js';
 import { cacheMiddleware } from '../middleware/cacheMiddleware.js';
 
 export const arbitrageRoute = new Hono();

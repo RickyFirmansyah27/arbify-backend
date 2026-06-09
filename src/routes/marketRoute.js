@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { MarketController } from '../controllers/marketController.js';
+import { MarketController } from '../adapters/controllers/MarketController.js';
 import { cacheMiddleware } from '../middleware/cacheMiddleware.js';
 import { optionalAuth } from '../middleware/authMiddleware.js';
 import { config } from '../infrastructure/config/globalConfig.js';

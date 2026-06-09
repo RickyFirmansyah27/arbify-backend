@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { PaymentController } from '../controllers/paymentController.js';
+import { PaymentController } from '../adapters/controllers/PaymentController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import { strictRateLimiter } from '../middleware/rateLimiter.js';
 
