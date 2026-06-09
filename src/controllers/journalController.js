@@ -1,25 +1,39 @@
-import { AddTradeJournalEntry, GetTradeJournalEntries, DeleteTradeJournalEntry, GetTradeJournalStats } from '../service/dbService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { Logger } from '../infrastructure/logger/index.js';
+import { AddJournalEntry } from '../core/usecases/journal/AddJournalEntry.js';
+import { GetJournalEntries } from '../core/usecases/journal/GetJournalEntries.js';
+import { DeleteJournalEntry } from '../core/usecases/journal/DeleteJournalEntry.js';
+import { GetJournalStats } from '../core/usecases/journal/GetJournalStats.js';
 
 const log = Logger.with('JournalController');
+
+const handleUseCaseError = (c, err) => {
+  if (err.statusCode === 400) {
+    return BaseResponse(c, err.message, 'badRequest');
+  }
+  if (err.statusCode === 401) {
+    return BaseResponse(c, err.message, 'unauthorized');
+  }
+  if (err.statusCode === 403) {
+    return BaseResponse(c, err.message, 'forbidden');
+  }
+  if (err.statusCode === 404) {
+    return BaseResponse(c, err.message, 'notFound');
+  }
+  return BaseResponse(c, err.message, 'internalServerError');
+};
 
 export const JournalController = {
   addEntry: async (c) => {
     try {
       const user = c.get('user');
-      if (user.role === 'FREE' || user.role === 'STARTER') {
-        return BaseResponse(c, 'Gagal menambahkan jurnal. Fitur ini hanya tersedia untuk pengguna tier PRO ke atas.', 'forbidden');
-      }
-
       const body = await c.req.json();
-      if (!body.coin || !body.buy_exchange || !body.sell_exchange || body.capital_idr === undefined || body.actual_profit_idr === undefined) {
-        return BaseResponse(c, 'Parameter tidak lengkap. Harap isi koin, bursa beli, bursa jual, modal, dan profit aktual.', 'badRequest');
-      }
-
-      await AddTradeJournalEntry(user.id, body);
+      await AddJournalEntry({ user, body });
       return BaseResponse(c, 'Jurnal transaksi berhasil ditambahkan.', 'success');
     } catch (err) {
+      if (err.statusCode) {
+        return handleUseCaseError(c, err);
+      }
       log.error(`Failed to add journal entry: ${err.message}`);
       return BaseResponse(c, `Gagal menambahkan jurnal: ${err.message}`, 'internalServerError');
     }
@@ -28,13 +42,12 @@ export const JournalController = {
   getEntries: async (c) => {
     try {
       const user = c.get('user');
-      if (user.role === 'FREE' || user.role === 'STARTER') {
-        return BaseResponse(c, 'Gagal mengambil data jurnal. Fitur ini hanya tersedia untuk pengguna tier PRO ke atas.', 'forbidden');
-      }
-
-      const entries = await GetTradeJournalEntries(user.id);
+      const entries = await GetJournalEntries({ user });
       return BaseResponse(c, 'Berhasil mengambil daftar jurnal transaksi.', 'success', entries);
     } catch (err) {
+      if (err.statusCode) {
+        return handleUseCaseError(c, err);
+      }
       log.error(`Failed to retrieve journal entries: ${err.message}`);
       return BaseResponse(c, `Gagal mengambil jurnal: ${err.message}`, 'internalServerError');
     }
@@ -43,22 +56,13 @@ export const JournalController = {
   deleteEntry: async (c) => {
     try {
       const user = c.get('user');
-      if (user.role === 'FREE' || user.role === 'STARTER') {
-        return BaseResponse(c, 'Gagal menghapus jurnal. Fitur ini hanya tersedia untuk pengguna tier PRO ke atas.', 'forbidden');
-      }
-
       const id = c.req.param('id');
-      if (!id) {
-        return BaseResponse(c, 'ID jurnal tidak boleh kosong.', 'badRequest');
-      }
-
-      const result = await DeleteTradeJournalEntry(id, user.id);
-      if (result.rowsAffected === 0) {
-        return BaseResponse(c, 'Jurnal tidak ditemukan atau Anda tidak memiliki akses.', 'notFound');
-      }
-
+      await DeleteJournalEntry({ user, id });
       return BaseResponse(c, 'Jurnal transaksi berhasil dihapus.', 'success');
     } catch (err) {
+      if (err.statusCode) {
+        return handleUseCaseError(c, err);
+      }
       log.error(`Failed to delete journal entry: ${err.message}`);
       return BaseResponse(c, `Gagal menghapus jurnal: ${err.message}`, 'internalServerError');
     }
@@ -67,15 +71,14 @@ export const JournalController = {
   getStats: async (c) => {
     try {
       const user = c.get('user');
-      if (user.role === 'FREE' || user.role === 'STARTER') {
-        return BaseResponse(c, 'Gagal mengambil statistik. Fitur ini hanya tersedia untuk pengguna tier PRO ke atas.', 'forbidden');
-      }
-
-      const stats = await GetTradeJournalStats(user.id);
+      const stats = await GetJournalStats({ user });
       return BaseResponse(c, 'Berhasil mengambil statistik jurnal transaksi.', 'success', stats);
     } catch (err) {
+      if (err.statusCode) {
+        return handleUseCaseError(c, err);
+      }
       log.error(`Failed to retrieve journal stats: ${err.message}`);
       return BaseResponse(c, `Gagal mengambil statistik: ${err.message}`, 'internalServerError');
     }
-  }
+  },
 };

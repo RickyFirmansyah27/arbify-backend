@@ -29,3 +29,11 @@ export class NotFoundError extends Error {
     this.statusCode = 404;
   }
 }
+
+export class RateLimitError extends Error {
+  constructor(message = 'Too many requests') {
+    super(message);
+    this.name = 'RateLimitError';
+    this.statusCode = 429;
+  }
+}
