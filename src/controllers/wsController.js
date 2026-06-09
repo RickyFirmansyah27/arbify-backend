@@ -91,62 +91,68 @@ export const StreamController = {
           // Helper to process and stream alerts
           const processAndStreamAlerts = (alerts, isInitial = false) => {
             const nowSeconds = Math.floor(Date.now() / 1000);
+            const tenMinutesInSeconds = 10 * 60;
 
-            for (const alert of alerts) {
+            alerts.forEach((alert) => {
               // Avoid sending duplicates
-              if (sentAlertIds.has(alert.id)) continue;
+              if (sentAlertIds.has(alert.id)) {
+                return;
+              }
 
-              if (effectiveRole === 'FREE') {
-                const timeDiff = nowSeconds - alert.timestamp;
-                const tenMinutesInSeconds = 10 * 60;
-
-                if (timeDiff >= tenMinutesInSeconds) {
-                  // Already older than 10 minutes, send immediately
-                  controller.enqueue(encode(`data: ${JSON.stringify({ type: isInitial ? 'initial_item' : 'alert', alert })}\n\n`));
-                  sentAlertIds.add(alert.id);
-                } else if (!isInitial) {
-                  // Real-time alert, schedule it to send when it reaches 10 minutes of age
-                  const delayMs = (tenMinutesInSeconds - timeDiff) * 1000;
-                  
-                  const timeoutId = setTimeout(() => {
-                    activeTimeouts.delete(timeoutId);
-                    try {
-                      controller.enqueue(encode(`data: ${JSON.stringify({ type: 'alert', alert })}\n\n`));
-                      sentAlertIds.add(alert.id);
-                    } catch (e) {
-                      // Connection closed
-                    }
-                  }, delayMs);
-
-                  activeTimeouts.add(timeoutId);
-                }
-              } else {
-                // Premium tiers: send immediately
+              // Premium tiers: send immediately and exit
+              if (effectiveRole !== 'FREE') {
                 controller.enqueue(encode(`data: ${JSON.stringify({ type: isInitial ? 'initial_item' : 'alert', alert })}\n\n`));
                 sentAlertIds.add(alert.id);
+                return;
               }
-            }
+
+              const timeDiff = nowSeconds - alert.timestamp;
+
+              // FREE tier, already older than 10 minutes: send immediately
+              if (timeDiff >= tenMinutesInSeconds) {
+                controller.enqueue(encode(`data: ${JSON.stringify({ type: isInitial ? 'initial_item' : 'alert', alert })}\n\n`));
+                sentAlertIds.add(alert.id);
+                return;
+              }
+
+              // FREE tier, real-time alert (not initial): schedule it
+              if (!isInitial) {
+                const delayMs = (tenMinutesInSeconds - timeDiff) * 1000;
+                
+                const timeoutId = setTimeout(() => {
+                  activeTimeouts.delete(timeoutId);
+                  try {
+                    controller.enqueue(encode(`data: ${JSON.stringify({ type: 'alert', alert })}\n\n`));
+                    sentAlertIds.add(alert.id);
+                  } catch (_) {
+                    // Connection closed
+                  }
+                }, delayMs);
+
+                activeTimeouts.add(timeoutId);
+              }
+            });
           };
 
           // 1. Fetch initial alerts live on connection
           try {
             const initialAlerts = await FetchWhaleAlertsLive();
             
-            // To ensure compatibility with frontend array parsing, we gather all immediately deliverable alerts
+            // Gather all immediately deliverable alerts
             const initialDeliverables = [];
             const nowSeconds = Math.floor(Date.now() / 1000);
             
-            for (const alert of initialAlerts) {
-              if (effectiveRole === 'FREE') {
-                if (nowSeconds - alert.timestamp >= 10 * 60) {
-                  initialDeliverables.push(alert);
-                  sentAlertIds.add(alert.id);
-                }
-              } else {
+            initialAlerts.forEach((alert) => {
+              if (effectiveRole !== 'FREE') {
+                initialDeliverables.push(alert);
+                sentAlertIds.add(alert.id);
+                return;
+              }
+              if (nowSeconds - alert.timestamp >= 10 * 60) {
                 initialDeliverables.push(alert);
                 sentAlertIds.add(alert.id);
               }
-            }
+            });
             
             controller.enqueue(encode(`data: ${JSON.stringify({ type: 'initial', alerts: initialDeliverables })}\n\n`));
           } catch (fetchErr) {

@@ -214,9 +214,9 @@ const withCircuitBreaker = async (source, fetchFn) => {
       apiFailures[source] = 0;
       apiLatencies[source] = Date.now() - start;
       return data;
-    } else {
-      throw new Error(`Empty batch data received from ${source}`);
     }
+
+    throw new Error(`Empty batch data received from ${source}`);
   } catch (error) {
     const err = /** @type {any} */ (error);
     apiFailures[source]++;
@@ -431,7 +431,8 @@ export const GetMarketDataFromSources = async () => {
       let status = 'UP';
       if (upCount === 0) {
         status = 'DOWN';
-      } else if (upCount < allExchanges.length) {
+      }
+      if (upCount > 0 && upCount < allExchanges.length) {
         status = 'DEGRADED';
       }
 
