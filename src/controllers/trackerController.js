@@ -124,7 +124,7 @@ export const TrackerController = {
     }
 
     try {
-      const ticks = await GetTicksForHeatmap(symbol, lookbackDays);
+      const ticks = await GetTicksForHeatmap(symbol, lookbackDays, buyExchange, sellExchange);
       
       // Initialize a 7 x 24 grid array of arrays to collect spreads for median calculation
       // days: 0-6 (0=Sunday, 1=Monday, ..., 6=Saturday)

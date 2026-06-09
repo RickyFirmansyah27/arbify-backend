@@ -1,4 +1,4 @@
-import { DeleteOlderTicks, InsertTick } from './dbService.js';
+import { DeleteOlderTicks, InsertTicksBatch } from './dbService.js';
 import { StartPricePoller, GetCachedMarketData, GetCachedUSDIDR } from './aggregatorService.js';
 import { InitBinanceWebSocket, CloseBinanceWebSocket } from './binanceService.js';
 import { InitBybitWebSocket, CloseBybitWebSocket } from './bybitService.js';
@@ -40,7 +40,7 @@ const runPriceSnapshot = async () => {
 
     const now = new Date().toISOString();
     const entries = Object.entries(market);
-    let saved = 0;
+    const batch = [];
 
     for (const [symbolKey, d] of entries) {
       if (!SNAPSHOT_COINS.has(symbolKey)) {
@@ -53,7 +53,6 @@ const runPriceSnapshot = async () => {
         continue;
       }
 
-      // Build list of all available provider prices in USD
       const providers = [
         { name: 'binance',    price: binancePrice },
         { name: 'bybit',      price: data.bybit ?? null },
@@ -88,32 +87,28 @@ const runPriceSnapshot = async () => {
       const spread = maxP - minP;
       const spreadPct = minP > 0 ? (spread / minP) * 100 : 0;
 
-      try {
-        await InsertTick({
-          timestamp:          now,
-          symbol:             symbolKey,
-          binance_price:      data.binance ?? null,
-          bybit_price:        data.bybit ?? null,
-          gateio_price:       data.gateio ?? null,
-          tokocrypto_price:   providers.find((p) => p.name === 'tokocrypto') ? (data.tokocrypto_raw ?? null) : null,
-          indodax_price:      providers.find((p) => p.name === 'indodax')    ? (data.indodax_raw ?? null) : null,
-          reku_price:         providers.find((p) => p.name === 'reku')       ? (data.reku_raw ?? null) : null,
-          pintu_price:        providers.find((p) => p.name === 'pintu')      ? (data.pintu_raw ?? null) : null,
-          best_buy_price:     bestBuy.price,
-          best_buy_provider:  bestBuy.name,
-          best_sell_price:    bestSell.price,
-          best_sell_provider: bestSell.name,
-          spread,
-          spread_percentage:  spreadPct,
-        });
-        saved++;
-      } catch (err) {
-        // duplicate timestamp is handled by OR REPLACE in dbQueries
-      }
+      batch.push({
+        timestamp:          now,
+        symbol:             symbolKey,
+        binance_price:      data.binance ?? null,
+        bybit_price:        data.bybit ?? null,
+        gateio_price:       data.gateio ?? null,
+        tokocrypto_price:   providers.find((p) => p.name === 'tokocrypto') ? (data.tokocrypto_raw ?? null) : null,
+        indodax_price:      providers.find((p) => p.name === 'indodax')    ? (data.indodax_raw ?? null) : null,
+        reku_price:         providers.find((p) => p.name === 'reku')       ? (data.reku_raw ?? null) : null,
+        pintu_price:        providers.find((p) => p.name === 'pintu')      ? (data.pintu_raw ?? null) : null,
+        best_buy_price:     bestBuy.price,
+        best_buy_provider:  bestBuy.name,
+        best_sell_price:    bestSell.price,
+        best_sell_provider: bestSell.name,
+        spread,
+        spread_percentage:  spreadPct,
+      });
     }
 
-    if (saved > 0) {
-      log.info(`Price snapshot saved: ${saved} symbols to price_ticks (heatmap data)`);
+    if (batch.length > 0) {
+      await InsertTicksBatch(batch);
+      log.info(`Price snapshot saved: ${batch.length} symbols to price_ticks (heatmap data)`);
     }
   } catch (err) {
     const e = err;

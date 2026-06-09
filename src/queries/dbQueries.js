@@ -57,6 +57,8 @@ export const DROP_AND_CREATE_TABLES = `
     notes               TEXT,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+  CREATE INDEX IF NOT EXISTS idx_trade_journal_user_id
+    ON trade_journal(user_id);
 
   CREATE TABLE IF NOT EXISTS orders (
     order_id    TEXT    PRIMARY KEY,

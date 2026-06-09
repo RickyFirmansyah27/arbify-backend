@@ -70,6 +70,33 @@ export const InsertTick = async (tick) => {
   });
 };
 
+export const InsertTicksBatch = async (ticks) => {
+  if (!ticks || ticks.length === 0) return { rowsAffected: 0 };
+  const received_at = new Date().toISOString();
+  const operations = ticks.map((tick) => ({
+    sql: QUERIES.INSERT_TICK,
+    args: [
+      tick.timestamp,
+      tick.symbol.toLowerCase(),
+      tick.binance_price ?? null,
+      tick.bybit_price ?? null,
+      tick.gateio_price ?? null,
+      tick.tokocrypto_price ?? null,
+      tick.indodax_price ?? null,
+      tick.reku_price ?? null,
+      tick.pintu_price ?? null,
+      tick.best_buy_price,
+      tick.best_buy_provider,
+      tick.best_sell_price,
+      tick.best_sell_provider,
+      tick.spread,
+      tick.spread_percentage,
+      received_at,
+    ],
+  }));
+  return await client.batch(operations, "write");
+};
+
 /**
  * Safe migration: add local exchange price columns to existing databases.
  * SQLite does not support IF NOT EXISTS on ALTER TABLE, so we catch
@@ -162,6 +189,7 @@ export const RunMigration = async () => {
         UNIQUE(user_id, coin)
       )
     `);
+    await client.execute(`CREATE INDEX IF NOT EXISTS idx_watchlist_user_id ON user_watchlist(user_id)`);
     log.info('Migration: user_watchlist table verified/created.');
   } catch (err) {
     log.warn(`Migration user_watchlist failed: ${err.message}`);
@@ -183,6 +211,7 @@ export const RunMigration = async () => {
         FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     `);
+    await client.execute(`CREATE INDEX IF NOT EXISTS idx_trade_journal_user_id ON trade_journal(user_id)`);
     log.info('Migration: trade_journal table verified/created.');
   } catch (err) {
     log.warn(`Migration trade_journal failed: ${err.message}`);
@@ -400,11 +429,27 @@ export const DeleteOlderTicks = async (durationSeconds = 172800) => {
 
 
 
-export const GetTicksForHeatmap = async (symbol, lookbackDays) => {
+export const GetTicksForHeatmap = async (symbol, lookbackDays, buyExchange, sellExchange) => {
   const sym = normalizeSymbol(symbol);
   const cutoff = new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000).toISOString();
+  
+  const allowed = ['binance', 'bybit', 'gateio', 'tokocrypto', 'indodax', 'reku', 'pintu'];
+  const buyCol = allowed.includes(buyExchange?.toLowerCase()) ? `${buyExchange.toLowerCase()}_price` : null;
+  const sellCol = allowed.includes(sellExchange?.toLowerCase()) ? `${sellExchange.toLowerCase()}_price` : null;
+
+  if (!buyCol || !sellCol) {
+    throw new Error('Invalid buyExchange or sellExchange');
+  }
+
+  const selectCols = buyCol === sellCol ? `timestamp, ${buyCol}` : `timestamp, ${buyCol}, ${sellCol}`;
+
   const res = await client.execute({
-    sql: QUERIES.GET_TICKS_FOR_HEATMAP,
+    sql: `
+      SELECT ${selectCols}
+      FROM price_ticks
+      WHERE symbol = ? AND timestamp >= ? AND ${buyCol} IS NOT NULL AND ${buyCol} > 0 AND ${sellCol} IS NOT NULL AND ${sellCol} > 0
+      ORDER BY timestamp ASC
+    `,
     args: [sym, cutoff]
   });
   return res.rows;
