@@ -1,4 +1,4 @@
-import * as QUERIES from '../../queries/dbQueries.js';
+import * as QUERIES from '../../infrastructure/database/queries.js';
 import { User } from '../../core/entities/User.js';
 
 export class UserRepository {

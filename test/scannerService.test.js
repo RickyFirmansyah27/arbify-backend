@@ -45,8 +45,12 @@ function calcPairProfit(coin, buyExchange, buyPriceUSD, sellExchange, sellPriceU
   const idrBuySide  = IDR_EXCHANGES.has(buyExchange);
   const idrSellSide = IDR_EXCHANGES.has(sellExchange);
   let taxUSD = 0;
-  if (idrBuySide)  taxUSD += capitalUSD * IDR_TAX_BUY_RATE;
-  if (idrSellSide) taxUSD += (capitalUSD + grossProfitUSD) * IDR_TAX_SELL_RATE;
+  if (idrBuySide) {
+    taxUSD += capitalUSD * IDR_TAX_BUY_RATE;
+  }
+  if (idrSellSide) {
+    taxUSD += (capitalUSD + grossProfitUSD) * IDR_TAX_SELL_RATE;
+  }
 
   const cryptoWithdrawalFeeUSD = WITHDRAWAL_FEES_USD[coin.toLowerCase()] ?? DEFAULT_WITHDRAWAL_FEE_USD;
   const bifastFeeUSD = isLocalRoute ? (BIFAST_FEE_IDR / usdIdrRate) : 0;

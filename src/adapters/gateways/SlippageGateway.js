@@ -5,15 +5,14 @@ import {
   tokocryptoClient,
   indodaxClient,
   withRetry
-} from '../infrastructure/config/axiosClient.js';
-import { coinConfig } from '../infrastructure/config/coinConfig.js';
-import { EXCHANGE_FEE, WITHDRAWAL_FEES_USD } from './scannerService.js';
-import { GetCachedMarketData } from './aggregatorService.js';
-import { Logger } from '../infrastructure/logger/index.js';
+} from '../../infrastructure/config/axiosClient.js';
+import { coinConfig } from '../../infrastructure/config/coinConfig.js';
+import { EXCHANGE_FEE, WITHDRAWAL_FEES_USD } from '../../core/usecases/scanner/scannerService.js';
+import { GetCachedMarketData } from '../../infrastructure/services/aggregatorService.js';
+import { Logger } from '../../infrastructure/logger/index.js';
 
-const log = Logger.with('SlippageService');
+const log = Logger.with('SlippageGateway');
 
-// Fetch Binance depth
 const fetchBinanceDepth = async (symbol, limit = 50) => {
   const res = await withRetry(() => binanceClient.get('/depth', { params: { symbol, limit } }));
   return {
@@ -22,7 +21,6 @@ const fetchBinanceDepth = async (symbol, limit = 50) => {
   };
 };
 
-// Fetch Bybit depth
 const fetchBybitDepth = async (symbol, limit = 50) => {
   const res = await withRetry(() => bybitClient.get('/market/orderbook', { params: { category: 'spot', symbol, limit } }));
   const result = res.data?.result || {};
@@ -32,7 +30,6 @@ const fetchBybitDepth = async (symbol, limit = 50) => {
   };
 };
 
-// Fetch Gate.io depth
 const fetchGateioDepth = async (currency_pair, limit = 50) => {
   const res = await withRetry(() => gateioClient.get('/spot/order_book', { params: { currency_pair, limit } }));
   return {
@@ -41,7 +38,6 @@ const fetchGateioDepth = async (currency_pair, limit = 50) => {
   };
 };
 
-// Fetch Tokocrypto depth
 const fetchTokocryptoDepth = async (symbol, limit = 50) => {
   const res = await withRetry(() => tokocryptoClient.get('/api/v3/depth', { params: { symbol, limit } }));
   return {
@@ -50,7 +46,6 @@ const fetchTokocryptoDepth = async (symbol, limit = 50) => {
   };
 };
 
-// Fetch Indodax depth
 const fetchIndodaxDepth = async (pair) => {
   const res = await withRetry(() => indodaxClient.get(`/depth/${pair}`));
   const buy = res.data?.buy || [];
@@ -88,7 +83,6 @@ export const fetchOrderBook = async (exchange, coin, usdIdrRate) => {
       case 'reku':
       case 'pintu':
       default: {
-        // Mock orderbook around cached prices (OTC/low slippage simulation)
         const marketData = GetCachedMarketData() || {};
         const coinData = marketData[`${c}usdt`] || {};
         const spotPrice = coinData[exchange] || coinData.binance || 1.0;
@@ -122,27 +116,24 @@ export const calculateSlippage = async (coin, buyExchange, sellExchange, capital
   let totalSpentUsd = 0;
   let insufficientBuyDepth = false;
 
-  // Simulate BUY (consume Asks)
   for (const [price, qty] of buyBook.asks) {
     const levelValueUsd = price * qty;
-    if (remainingBuyCapital >= levelValueUsd) {
-      totalBoughtQty += qty;
-      totalSpentUsd += levelValueUsd;
-      remainingBuyCapital -= levelValueUsd;
-    } else {
+    if (remainingBuyCapital < levelValueUsd) {
       const partialQty = remainingBuyCapital / price;
       totalBoughtQty += partialQty;
       totalSpentUsd += remainingBuyCapital;
       remainingBuyCapital = 0;
       break;
     }
+    totalBoughtQty += qty;
+    totalSpentUsd += levelValueUsd;
+    remainingBuyCapital -= levelValueUsd;
   }
 
-  // If there's capital left, apply a penalty for running out of orderbook depth
   if (remainingBuyCapital > 0) {
     insufficientBuyDepth = true;
     const lastAskPrice = buyBook.asks[buyBook.asks.length - 1][0];
-    const penaltyPrice = lastAskPrice * 1.05; // 5% penalty
+    const penaltyPrice = lastAskPrice * 1.05;
     const penaltyQty = remainingBuyCapital / penaltyPrice;
     totalBoughtQty += penaltyQty;
     totalSpentUsd += remainingBuyCapital;
@@ -150,40 +141,35 @@ export const calculateSlippage = async (coin, buyExchange, sellExchange, capital
 
   const avgBuyPrice = totalSpentUsd / totalBoughtQty;
 
-  // Simulate SELL (consume Bids)
   let qtyToSell = totalBoughtQty;
   let totalReceivedUsd = 0;
   let insufficientSellDepth = false;
 
   for (const [price, qty] of sellBook.bids) {
-    if (qtyToSell >= qty) {
-      totalReceivedUsd += price * qty;
-      qtyToSell -= qty;
-    } else {
+    if (qtyToSell < qty) {
       totalReceivedUsd += price * qtyToSell;
       qtyToSell = 0;
       break;
     }
+    totalReceivedUsd += price * qty;
+    qtyToSell -= qty;
   }
 
-  // If there's quantity left, apply a penalty for running out of orderbook depth
   if (qtyToSell > 0) {
     insufficientSellDepth = true;
     const lastBidPrice = sellBook.bids[sellBook.bids.length - 1][0];
-    const penaltyPrice = lastBidPrice * 0.95; // 5% penalty
+    const penaltyPrice = lastBidPrice * 0.95;
     totalReceivedUsd += penaltyPrice * qtyToSell;
   }
 
   const avgSellPrice = totalReceivedUsd / totalBoughtQty;
 
-  // Calculate spreads
   const initialBuyPrice = buyBook.asks[0][0];
   const initialSellPrice = sellBook.bids[0][0];
 
   const spotSpreadPct = ((initialSellPrice - initialBuyPrice) / initialBuyPrice) * 100;
   const slippageSpreadPct = ((avgSellPrice - avgBuyPrice) / avgBuyPrice) * 100;
 
-  // Calculate fees & tax
   const buyFeePct = EXCHANGE_FEE[buyExchange.toLowerCase()] ?? 0.001;
   const sellFeePct = EXCHANGE_FEE[sellExchange.toLowerCase()] ?? 0.001;
 
@@ -194,10 +180,13 @@ export const calculateSlippage = async (coin, buyExchange, sellExchange, capital
   const idrBuySide = ['tokocrypto', 'indodax', 'reku', 'pintu'].includes(buyExchange.toLowerCase());
   const idrSellSide = ['tokocrypto', 'indodax', 'reku', 'pintu'].includes(sellExchange.toLowerCase());
   let taxCostUsd = 0;
-  if (idrBuySide) taxCostUsd += capitalUsd * 0.0011;
-  if (idrSellSide) taxCostUsd += (capitalUsd + grossProfitUsd) * 0.0021;
+  if (idrBuySide) {
+    taxCostUsd += capitalUsd * 0.0011;
+  }
+  if (idrSellSide) {
+    taxCostUsd += (capitalUsd + grossProfitUsd) * 0.0021;
+  }
 
-  // Transfer fees (on-chain + bi-fast)
   const cryptoFee = WITHDRAWAL_FEES_USD[coin.toLowerCase()] ?? 2.0;
   const isLocal = idrBuySide || idrSellSide;
   const bifastFee = isLocal ? (2500 / usdIdrRate) : 0;

@@ -1,4 +1,4 @@
-import * as QUERIES from '../../queries/dbQueries.js';
+import * as QUERIES from './queries.js';
 import { Logger } from '../logger/index.js';
 
 const log = Logger.with('MigrationRunner');

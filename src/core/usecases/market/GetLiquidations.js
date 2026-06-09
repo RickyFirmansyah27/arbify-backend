@@ -1,4 +1,4 @@
-import { GetLatestLiquidations } from '../../../service/liquidationService.js';
+import { GetLatestLiquidations } from '../../../adapters/gateways/LiquidationGateway.js';
 import { ForbiddenError } from '../../../shared/utils/customErrors.js';
 
 export const GetLiquidations = async ({ user }) => {

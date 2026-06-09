@@ -1,11 +1,13 @@
-import { Logger } from '../infrastructure/logger/index.js';
-import { COIN_KEYS } from '../infrastructure/config/coinConfig.js';
-import { CexExchangeGateway } from '../adapters/gateways/CexExchangeGateway.js';
+import { Logger } from '../logger/index.js';
+import { COIN_KEYS } from '../config/coinConfig.js';
+import { CexExchangeGateway } from '../../adapters/gateways/CexExchangeGateway.js';
 import _ from 'lodash';
 
 const log = Logger.with('Aggregator');
 
-export const GetCachedUSDIDR = () => CexExchangeGateway.getCachedUsdIdr();
+export const GetCachedUSDIDR = () => {
+  return CexExchangeGateway.getCachedUsdIdr();
+};
 
 let latestMarketData = null;
 let latestHealthStatus = {
@@ -336,5 +338,6 @@ export const StartPricePoller = () => {
   runPoller();
 };
 
-export const GetCachedMarketData = () => latestMarketData;
-
+export const GetCachedMarketData = () => {
+  return latestMarketData;
+};

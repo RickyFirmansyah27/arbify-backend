@@ -1,4 +1,4 @@
-import { UpdateUserOnboardingCompleted } from '../../../service/dbService.js';
+import { UpdateUserOnboardingCompleted } from '../../../infrastructure/database/dbService.js';
 import { UnauthorizedError } from '../../../shared/utils/customErrors.js';
 
 export const CompleteOnboarding = async ({ userId }) => {

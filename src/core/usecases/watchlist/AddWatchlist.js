@@ -1,5 +1,5 @@
 import { ValidationError, ForbiddenError, UnauthorizedError } from '../../../shared/utils/customErrors.js';
-import { GetWatchlistByUser, AddWatchlistItem } from '../../../service/dbService.js';
+import { GetWatchlistByUser, AddWatchlistItem } from '../../../infrastructure/database/dbService.js';
 import { watchlistCache } from './watchlistCache.js';
 
 export const AddWatchlist = async ({ user, coin, threshold_score }) => {

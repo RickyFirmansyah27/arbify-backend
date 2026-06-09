@@ -1,7 +1,7 @@
 import { createClient } from '@libsql/client';
 import { config } from '../../src/infrastructure/config/globalConfig.js';
-import { DROP_AND_CREATE_TABLES } from '../../src/queries/dbQueries.js';
-import { RunMigration, CloseDbClient, ClearRealtimeTicksStore } from '../../src/service/dbService.js';
+import { DROP_AND_CREATE_TABLES } from '../../src/infrastructure/database/queries.js';
+import { RunMigration, CloseDbClient, ClearRealtimeTicksStore } from '../../src/infrastructure/database/dbService.js';
 import { HashPassword } from '../../src/core/usecases/auth/cryptoHelper.js';
 
 let testClient;

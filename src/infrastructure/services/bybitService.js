@@ -1,7 +1,7 @@
 import WebSocket from 'ws';
-import { Logger } from '../infrastructure/logger/index.js';
-import { broadcast } from '../utils/websocket.js';
-import { config } from '../infrastructure/config/globalConfig.js';
+import { Logger } from '../logger/index.js';
+import { broadcast } from '../web/websocket.js';
+import { config } from '../config/globalConfig.js';
 import _ from 'lodash';
 
 const log = Logger.with('BybitWS');
@@ -13,18 +13,14 @@ const COINS = [
   'egld', 'flow', 'axs', 'sand', 'mana', 'chz', 'ape', 'aave', 'crv', 'mkr',
   'snx', 'rune', 'wld', 'sui', 'tia', 'sei', 'jasmy', 'gala', 'ftm', 'eos'
 ];
-// Note: 'matic' removed — Bybit listed it as MATICUSDT (now POL) but symbol still active,
-// keeping only clear spot perpetual pairs to avoid stale data.
 
 let ws = null;
 let isReconnecting = false;
 let reconnectTimer = null;
 let reconnectAttempts = 0;
-
-/** Heartbeat ping interval — Bybit requires ping every <30s or it closes the connection */
 let pingInterval = null;
 
-const PING_INTERVAL_MS = 20000; // 20 seconds — Bybit closes idle connections after 30s
+const PING_INTERVAL_MS = 20000;
 
 const startHeartbeat = () => {
   stopHeartbeat();
@@ -68,10 +64,8 @@ export const InitBybitWebSocket = () => {
       reconnectTimer = null;
     }
 
-    // Start heartbeat to keep connection alive
     startHeartbeat();
 
-    // Subscribe to tickers for all coins in chunks of 10 to avoid exceeding subscription limits
     const chunks = _.chunk(COINS, 10);
     _.forEach(chunks, (chunk, index) => {
       const subArgs = _.map(chunk, (c) => `tickers.${c.toUpperCase()}USDT`);
@@ -89,7 +83,6 @@ export const InitBybitWebSocket = () => {
     try {
       const payload = JSON.parse(message.toString());
 
-      // Handle pong response from heartbeat — just log at debug level
       if (payload.op === 'pong' || payload.ret_msg === 'pong') {
         log.debug('Bybit pong received — connection alive.');
         return;
@@ -121,7 +114,6 @@ export const InitBybitWebSocket = () => {
         return;
       }
 
-      // Broadcast the Bybit tick to the memory EventSource
       const payloadBroadcast = {
         symbol: symbol.toLowerCase(),
         exchange: 'bybit',
@@ -153,8 +145,6 @@ const ScheduleReconnect = () => {
   isReconnecting = true;
   reconnectAttempts++;
 
-  // Use a capped exponential backoff with jitter — max 60 seconds
-  // After the first few failures, stop increasing (cap at 60s) to avoid very long waits
   const baseDelay = Math.min(5000 * Math.pow(1.5, reconnectAttempts - 1), 60000);
   const delay = baseDelay + Math.floor(Math.random() * 2000);
   const delaySec = (delay / 1000).toFixed(1);

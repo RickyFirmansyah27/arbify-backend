@@ -1,4 +1,4 @@
-import * as QUERIES from '../../queries/dbQueries.js';
+import * as QUERIES from '../../infrastructure/database/queries.js';
 import { Order } from '../../core/entities/Order.js';
 
 export class OrderRepository {

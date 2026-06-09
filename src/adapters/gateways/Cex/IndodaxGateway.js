@@ -1,17 +1,15 @@
-import { indodaxClient, withRetry } from '../infrastructure/config/axiosClient.js';
-import { Logger } from '../infrastructure/logger/index.js';
+import { indodaxClient, withRetry } from '../../../infrastructure/config/axiosClient.js';
+import { Logger } from '../../../infrastructure/logger/index.js';
 import _ from 'lodash';
 
-const log = Logger.with('IndodaxService');
+const log = Logger.with('IndodaxGateway');
 
-/**
- * Fetch all Indodax coin prices in IDR.
- * @returns {Promise<object>}
- */
 export const FetchIndodaxBatch = async () => {
   try {
     const response = await withRetry(
-      () => indodaxClient.get('/ticker_all'),
+      () => {
+        return indodaxClient.get('/ticker_all');
+      },
       {
         maxRetries: 2,
         baseDelayMs: 500,
@@ -30,7 +28,6 @@ export const FetchIndodaxBatch = async () => {
     const out = {};
     _.forOwn(tickers, (tickerData, pair) => {
       if (tickerData && tickerData.last && pair.endsWith('_idr')) {
-        // pair is like "btc_idr", extract "btc"
         const coin = pair.split('_')[0].toLowerCase();
         out[coin] = {
           price: parseFloat(tickerData.last),
@@ -47,11 +44,6 @@ export const FetchIndodaxBatch = async () => {
   return {};
 };
 
-/**
- * Fetch Indodax price for a specific coin in IDR.
- * @param {string} coin 
- * @returns {Promise<number|null>}
- */
 export const FetchIndodaxPrice = async (coin) => {
   try {
     const prices = await FetchIndodaxBatch();

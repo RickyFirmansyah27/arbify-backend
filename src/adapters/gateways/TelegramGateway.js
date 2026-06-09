@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { Logger } from '../../infrastructure/logger/index.js';
-import { GetUserById } from '../../service/dbService.js';
+import { GetUserById } from '../../infrastructure/database/dbService.js';
 
 const log = Logger.with('TelegramGateway');
 
@@ -73,13 +73,13 @@ export class TelegramGateway {
       this.logVirtualAlert(user.username, message);
 
       const allowedTiers = ['PRO', 'ELITE'];
-      if (allowedTiers.includes(user.role)) {
-        if (user.telegram_chat_id && BOT_TOKEN) {
-          const formatted = `<b>⚡ QRYPTO ALERT SYSTEM ⚡</b>\n\n${message}`;
-          await this.sendTelegramMessage(user.telegram_chat_id, formatted);
-        }
-      } else {
+      if (!allowedTiers.includes(user.role)) {
         log.debug(`Skip real Telegram dispatch: user role ${user.role} does not support alerts (PRO/ELITE required).`);
+        return true;
+      }
+      if (user.telegram_chat_id && BOT_TOKEN) {
+        const formatted = `<b>⚡ QRYPTO ALERT SYSTEM ⚡</b>\n\n${message}`;
+        await this.sendTelegramMessage(user.telegram_chat_id, formatted);
       }
 
       return true;

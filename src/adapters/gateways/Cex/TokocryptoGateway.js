@@ -1,23 +1,20 @@
-import { tokocryptoClient, withRetry } from '../infrastructure/config/axiosClient.js';
-import { Logger } from '../infrastructure/logger/index.js';
-import { coinConfig, COIN_KEYS } from '../infrastructure/config/coinConfig.js';
+import { tokocryptoClient, withRetry } from '../../../infrastructure/config/axiosClient.js';
+import { Logger } from '../../../infrastructure/logger/index.js';
+import { coinConfig, COIN_KEYS } from '../../../infrastructure/config/coinConfig.js';
 
-const log = Logger.with('TokocryptoService');
+const log = Logger.with('TokocryptoGateway');
 
-// Build a reverse lookup map for fast ticker matching
 const binanceSymbolToCoin = {};
 COIN_KEYS.forEach((coin) => {
   binanceSymbolToCoin[coinConfig[coin].binance] = coin;
 });
 
-/**
- * Fetch all Tokocrypto coin prices in USDT.
- * @returns {Promise<object>}
- */
 export const FetchTokocryptoBatch = async () => {
   try {
     const response = await withRetry(
-      () => tokocryptoClient.get('/api/v3/ticker/bookTicker'),
+      () => {
+        return tokocryptoClient.get('/api/v3/ticker/bookTicker');
+      },
       {
         maxRetries: 3,
         baseDelayMs: 1000,
@@ -56,11 +53,6 @@ export const FetchTokocryptoBatch = async () => {
   return {};
 };
 
-/**
- * Fetch Tokocrypto price for a specific coin in USDT.
- * @param {string} coin 
- * @returns {Promise<number|null>}
- */
 export const FetchTokocryptoPrice = async (coin) => {
   try {
     const prices = await FetchTokocryptoBatch();

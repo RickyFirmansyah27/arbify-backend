@@ -1,4 +1,4 @@
-import { BlacklistToken } from '../../../service/tokenBlacklist.js';
+import { BlacklistToken } from '../../../infrastructure/cache/tokenBlacklist.js';
 
 export const LogoutUser = async ({ token, tokenPayload }) => {
   if (token) {

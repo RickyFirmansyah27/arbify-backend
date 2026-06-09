@@ -1,20 +1,17 @@
-import { DeleteOlderTicks, InsertTicksBatch } from './dbService.js';
-import { StartPricePoller, GetCachedMarketData, GetCachedUSDIDR } from './aggregatorService.js';
-import { InitBinanceWebSocket, CloseBinanceWebSocket } from './binanceService.js';
-import { InitBybitWebSocket, CloseBybitWebSocket } from './bybitService.js';
-import { SyncHistoricalData } from './historicalService.js';
-import { StartSpreadScanner } from './scannerService.js';
-import { StartTelegramBotPoller, StopTelegramBotPoller } from './telegramService.js';
-import { InitLiquidationWebSocket, CloseLiquidationWebSocket } from './liquidationService.js';
-import { verifySmtpConnection } from './emailService.js';
-import { Logger } from '../infrastructure/logger/index.js';
+import { DeleteOlderTicks, InsertTicksBatch } from '../database/dbService.js';
+import { StartPricePoller, GetCachedMarketData, GetCachedUSDIDR } from '../services/aggregatorService.js';
+import { InitBinanceWebSocket, CloseBinanceWebSocket } from '../services/binanceService.js';
+import { InitBybitWebSocket, CloseBybitWebSocket } from '../services/bybitService.js';
+import { StartSpreadScanner } from '../../core/usecases/scanner/scannerService.js';
+import { TelegramGateway } from '../../adapters/gateways/TelegramGateway.js';
+import { InitLiquidationWebSocket, CloseLiquidationWebSocket } from '../../adapters/gateways/LiquidationGateway.js';
+import { EmailGateway } from '../../adapters/gateways/EmailGateway.js';
+import { Logger } from '../logger/index.js';
 
 const log = Logger.with('SchedulerService');
 
-// ─── Scheduler Constants ───────────────────────────────────────────────────────
-const SNAPSHOT_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
+const SNAPSHOT_INTERVAL_MS = 2 * 60 * 1000;
 
-// 20 primary coins for heatmap — covers 95%+ of trading volume on IDR exchanges
 const SNAPSHOT_COINS = new Set([
   'btcusdt', 'ethusdt', 'solusdt', 'xrpusdt', 'adausdt',
   'dogeusdt', 'shibusdt', 'avaxusdt', 'dotusdt', 'linkusdt',
@@ -26,10 +23,6 @@ let historicalSyncIntervalId = null;
 let ledgerCleanupIntervalId = null;
 let snapshotIntervalId = null;
 
-/**
- * Persist prices every 2 minutes for heatmap density.
- * Balance DB writes vs heatmap quality.
- */
 const runPriceSnapshot = async () => {
   try {
     const market = GetCachedMarketData();
@@ -116,63 +109,33 @@ const runPriceSnapshot = async () => {
   }
 };
 
-/**
- * Start all background schedulers and intervals.
- */
 export const startAllSchedulers = () => {
   log.info('Initializing background schedulers...');
 
-  // Start pricing websockets & REST pollers
   StartPricePoller();
   InitBinanceWebSocket();
   InitBybitWebSocket();
-  StartTelegramBotPoller();
+  TelegramGateway.startTelegramBotPoller();
   InitLiquidationWebSocket();
 
-  // Verify SMTP connectivity on startup (non-blocking)
-  verifySmtpConnection();
+  EmailGateway.verifySmtpConnection();
 
-  // Start the spread matrix scanner (reads from memory — no HTTP cost)
   globalThis.setTimeout(() => {
     StartSpreadScanner();
-  }, 5000); // slight delay so initial price poll can complete first
+  }, 5000);
 
-  // Delayed historical sync (first run after 10s) - DISABLED to save Turso writes
-  /*
-  globalThis.setTimeout(() => {
-    log.info('Starting delayed historical data sync in background...');
-    SyncHistoricalData().catch((err) => {
-      log.error(`Startup historical sync failed: ${err.message}`);
-    });
-  }, 10000);
-  */
-
-  // Sync historical data every 6 hours - DISABLED to save Turso writes
-  /*
-  historicalSyncIntervalId = globalThis.setInterval(() => {
-    SyncHistoricalData().catch((err) => {
-      log.error(`Periodic historical sync failed: ${err.message}`);
-    });
-  }, 21600000);
-  */
-
-  // Purge old price_ticks (older than 48 hours) every 1 hour to prevent DB bloat
   ledgerCleanupIntervalId = globalThis.setInterval(() => {
     DeleteOlderTicks().catch((err) => {
       log.error(`Periodic ledger ticks cleanup failed: ${err.message}`);
     });
   }, 3600000);
 
-  // Heatmap snapshot intervals: warm up after 30s, then run every 2 minutes
   globalThis.setTimeout(runPriceSnapshot, 30000);
   snapshotIntervalId = globalThis.setInterval(runPriceSnapshot, SNAPSHOT_INTERVAL_MS);
 
   log.info(`Price snapshot scheduler started — saving every ${SNAPSHOT_INTERVAL_MS / 60000} minutes (20 primary coins)`);
 };
 
-/**
- * Shut down all websocket connections, poller triggers, and cleanup intervals.
- */
 export const stopAllSchedulers = async (signal) => {
   log.info(`${signal} received — shutting down background schedulers gracefully...`);
 
@@ -188,7 +151,7 @@ export const stopAllSchedulers = async (signal) => {
 
   CloseBinanceWebSocket();
   CloseBybitWebSocket();
-  StopTelegramBotPoller();
+  TelegramGateway.stopTelegramBotPoller();
   CloseLiquidationWebSocket();
 
   log.info('Graceful shutdown of schedulers complete.');

@@ -1,9 +1,8 @@
 import axios from 'axios';
-import { Logger } from '../infrastructure/logger/index.js';
+import { Logger } from '../../infrastructure/logger/index.js';
 
-const log = Logger.with('WhaleAlertService');
+const log = Logger.with('WhaleAlertGateway');
 
-// Parse the special CSV alert format from whale-alert.io/data.json
 export const parseWhaleAlertString = (str) => {
   const cleanStr = str.replace(/\\"/g, '"');
   const match = cleanStr.match(/^(\d+),([^,]*),"([^"]+)","([^"]+)","([^"]+)",(https?:\/\/\S+)$/);
@@ -18,7 +17,6 @@ export const parseWhaleAlertString = (str) => {
     };
   }
   
-  // Fallback simple CSV parsing
   const parts = cleanStr.split(',');
   if (parts.length >= 6) {
     return {
@@ -33,11 +31,6 @@ export const parseWhaleAlertString = (str) => {
   return null;
 };
 
-/**
- * Fetch Whale Alerts live from whale-alert.io using browser-like headers
- * matching the user's successful Postman/browser request.
- * @returns {Promise<Array>} List of parsed whale alerts
- */
 export const FetchWhaleAlertsLive = async () => {
   const url = 'https://whale-alert.io/data.json?alerts=9&prices=BTC&hodl=bitcoin%2CBTC&potential_profit=bitcoin%2CBTC&average_buy_price=bitcoin%2CBTC&realized_profit=bitcoin%2CBTC&volume=bitcoin%2CBTC&news=true';
   
@@ -71,7 +64,6 @@ export const FetchWhaleAlertsLive = async () => {
       const parsed = parseWhaleAlertString(alertStr);
       if (parsed) {
         parsedAlerts.push({
-          // Generate a deterministic and unique id based on timestamp + amount_usd
           id: 'whale_' + parsed.timestamp + '_' + parsed.amount_usd.replace(/[^a-zA-Z0-9]/g, ''),
           ...parsed
         });

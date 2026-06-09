@@ -1,5 +1,5 @@
 import { ValidationError, UnauthorizedError } from '../../../shared/utils/customErrors.js';
-import { DeleteWatchlistItem } from '../../../service/dbService.js';
+import { DeleteWatchlistItem } from '../../../infrastructure/database/dbService.js';
 import { watchlistCache } from './watchlistCache.js';
 
 export const DeleteWatchlist = async ({ user, coin }) => {

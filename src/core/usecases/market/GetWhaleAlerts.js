@@ -1,5 +1,5 @@
 import _ from 'lodash';
-import { FetchWhaleAlertsLive } from '../../../service/whaleAlertService.js';
+import { FetchWhaleAlertsLive } from '../../../adapters/gateways/WhaleAlertGateway.js';
 
 export const GetWhaleAlerts = async ({ user }) => {
   const userRole = user?.role || 'FREE';

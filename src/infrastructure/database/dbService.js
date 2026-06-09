@@ -1,10 +1,10 @@
-import { client as sharedClient, CloseDbClient } from '../infrastructure/database/client.js';
-import { RunMigration } from '../infrastructure/database/migration.js';
-import { UserRepository } from '../adapters/repositories/UserRepository.js';
-import { OrderRepository } from '../adapters/repositories/OrderRepository.js';
-import { WatchlistRepository } from '../adapters/repositories/WatchlistRepository.js';
-import { JournalRepository } from '../adapters/repositories/JournalRepository.js';
-import { TickRepository } from '../adapters/repositories/TickRepository.js';
+import { client as sharedClient, CloseDbClient } from './client.js';
+import { RunMigration } from './migration.js';
+import { UserRepository } from '../../adapters/repositories/UserRepository.js';
+import { OrderRepository } from '../../adapters/repositories/OrderRepository.js';
+import { WatchlistRepository } from '../../adapters/repositories/WatchlistRepository.js';
+import { JournalRepository } from '../../adapters/repositories/JournalRepository.js';
+import { TickRepository } from '../../adapters/repositories/TickRepository.js';
 
 const userRepo = new UserRepository(sharedClient);
 const orderRepo = new OrderRepository(sharedClient);

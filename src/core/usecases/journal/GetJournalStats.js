@@ -1,5 +1,5 @@
 import { ForbiddenError } from '../../../shared/utils/customErrors.js';
-import { GetTradeJournalStats } from '../../../service/dbService.js';
+import { GetTradeJournalStats } from '../../../infrastructure/database/dbService.js';
 
 export const GetJournalStats = async ({ user }) => {
   if (user.role === 'FREE') {

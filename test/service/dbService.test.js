@@ -2,7 +2,7 @@ import { describe, it, before, after } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { setupTestDb, seedTestDb, closeTestDb, getTestDbClient } from '../helper/dbHelper.js';
 import { setupExchangeMock } from '../helper/exchangeMock.js';
-import * as dbService from '../../src/service/dbService.js';
+import * as dbService from '../../src/infrastructure/database/dbService.js';
 
 describe('Database Service Tests', () => {
   before(async () => {

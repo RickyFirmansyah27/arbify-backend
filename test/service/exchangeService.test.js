@@ -1,11 +1,11 @@
 import { describe, it, before, after } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { setupExchangeMock } from '../helper/exchangeMock.js';
-import * as indodaxService from '../../src/service/indodaxService.js';
-import * as tokocryptoService from '../../src/service/tokocryptoService.js';
-import * as rekuService from '../../src/service/rekuService.js';
-import * as pintuService from '../../src/service/pintuService.js';
-import * as gateioService from '../../src/service/gateioService.js';
+import * as indodaxService from '../../src/adapters/gateways/Cex/IndodaxGateway.js';
+import * as tokocryptoService from '../../src/adapters/gateways/Cex/TokocryptoGateway.js';
+import * as rekuService from '../../src/adapters/gateways/Cex/RekuGateway.js';
+import * as pintuService from '../../src/adapters/gateways/Cex/PintuGateway.js';
+import * as gateioService from '../../src/adapters/gateways/Cex/GateioGateway.js';
 
 describe('Exchange API Services Tests', () => {
   before(() => {

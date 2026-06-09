@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
-import { calculateSlippage, fetchOrderBook } from '../src/service/slippageService.js';
+import { calculateSlippage, fetchOrderBook } from '../src/adapters/gateways/SlippageGateway.js';
 
 describe('Slippage Calculator Service', () => {
   it('should calculate weighted average buy price correctly', async () => {
@@ -16,14 +16,13 @@ describe('Slippage Calculator Service', () => {
     let totalQty = 0;
     for (const [price, qty] of asks) {
       const val = price * qty;
-      if (remainingCapital >= val) {
-        totalQty += qty;
-        remainingCapital -= val;
-      } else {
+      if (remainingCapital < val) {
         totalQty += remainingCapital / price;
         remainingCapital = 0;
         break;
       }
+      totalQty += qty;
+      remainingCapital -= val;
     }
 
     const avgPrice = capitalUsd / totalQty;
@@ -39,14 +38,13 @@ describe('Slippage Calculator Service', () => {
     let qtyToSell = 80;
     let received = 0;
     for (const [price, qty] of bids) {
-      if (qtyToSell >= qty) {
-        received += price * qty;
-        qtyToSell -= qty;
-      } else {
+      if (qtyToSell < qty) {
         received += price * qtyToSell;
         qtyToSell = 0;
         break;
       }
+      received += price * qty;
+      qtyToSell -= qty;
     }
 
     const avgPrice = received / 80;

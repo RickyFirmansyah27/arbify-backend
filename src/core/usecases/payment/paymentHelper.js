@@ -1,6 +1,6 @@
 import crypto from 'crypto';
-import { UpdateUserRole, UpdateUserApiKey, UpdateOrderStatus, GetUserById } from '../../../service/dbService.js';
-import { sendUpgradeConfirmationEmail } from '../../../service/emailService.js';
+import { UpdateUserRole, UpdateUserApiKey, UpdateOrderStatus, GetUserById } from '../../../infrastructure/database/dbService.js';
+import { EmailGateway } from '../../../adapters/gateways/EmailGateway.js';
 
 export const processSuccessfulPayment = async (order, orderId) => {
   await UpdateUserRole(order.user_id, order.tier);
@@ -16,7 +16,7 @@ export const processSuccessfulPayment = async (order, orderId) => {
     .then((user) => {
       if (user) {
         if (user.email) {
-          sendUpgradeConfirmationEmail({
+          EmailGateway.sendUpgradeConfirmationEmail({
             email: user.email,
             username: order.username,
             tier: order.tier,

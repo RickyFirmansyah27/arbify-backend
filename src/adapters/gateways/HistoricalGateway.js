@@ -1,10 +1,9 @@
-import { binanceClient, bybitClient, gateioClient, withRetry } from '../infrastructure/config/axiosClient.js';
-import { Logger } from '../infrastructure/logger/index.js';
-import { coinConfig, COIN_KEYS } from '../infrastructure/config/coinConfig.js';
-import { InsertTick } from './dbService.js';
+import { binanceClient, bybitClient, gateioClient, withRetry } from '../../infrastructure/config/axiosClient.js';
+import { Logger } from '../../infrastructure/logger/index.js';
+import { coinConfig, COIN_KEYS } from '../../infrastructure/config/coinConfig.js';
+import { InsertTick } from '../../infrastructure/database/dbService.js';
 
-const log = Logger.with('HistoricalSync');
-// coinConfig & COIN_KEYS imported from shared config/coinConfig.js
+const log = Logger.with('HistoricalGateway');
 
 const roundToHourISO = (isoOrMs) => {
   const d = new Date(isoOrMs);
@@ -13,7 +12,6 @@ const roundToHourISO = (isoOrMs) => {
   return d.toISOString();
 };
 
-// ─── Source fetchers ─────────────────────────────────────────────────────────
 const FetchBinanceHistory = async (symbol, limit = 48) => {
   try {
     const response = await withRetry(
@@ -44,6 +42,7 @@ const FetchBinanceHistory = async (symbol, limit = 48) => {
   }
   return [];
 };
+
 const FetchBybitHistory = async (symbol, limit = 48) => {
   try {
     const response = await withRetry(
@@ -68,13 +67,14 @@ const FetchBybitHistory = async (symbol, limit = 48) => {
 
     return list.map((k) => ({
       timestamp: new Date(Number(k[0])).toISOString(),
-      price: parseFloat(k[4]), // Close price
+      price: parseFloat(k[4]),
     }));
   } catch (error) {
     log.warn(`Failed to fetch Bybit historical data for ${symbol} | ${error.message}`);
   }
   return [];
 };
+
 const FetchGateioHistory = async (symbol, limit = 48) => {
   try {
     const response = await withRetry(
@@ -98,15 +98,13 @@ const FetchGateioHistory = async (symbol, limit = 48) => {
 
     return response.data.map((k) => ({
       timestamp: new Date(Number(k[0]) * 1000).toISOString(),
-      price: parseFloat(k[2]), // Close price
+      price: parseFloat(k[2]),
     }));
   } catch (error) {
     log.warn(`Failed to fetch Gate.io historical data for ${symbol} | ${error.message}`);
   }
   return [];
 };
-
-// ─── Main aggregator ──────────────────────────────────────────────────────────
 
 export const SyncHistoricalData = async () => {
   log.info('Starting historical data synchronization from all sources...');
@@ -123,7 +121,7 @@ export const SyncHistoricalData = async () => {
       FetchGateioHistory(cfg.gateio, 48)
     ]);
 
-     const merged = {};
+    const merged = {};
     const sources = [
       { data: binanceData, name: 'binance' },
       { data: bybitData, name: 'bybit' },
@@ -178,4 +176,3 @@ export const SyncHistoricalData = async () => {
 
   log.info(`Historical data synchronization complete. Upserted ${totalSaved} records into database.`);
 };
-

@@ -2,7 +2,7 @@ import { describe, it, before, after } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { setupTestDb, seedTestDb, closeTestDb } from '../helper/dbHelper.js';
 import { HashPassword, VerifyPassword } from '../../src/core/usecases/auth/cryptoHelper.js';
-import { BlacklistToken, IsTokenBlacklisted, getBlacklistSize } from '../../src/service/tokenBlacklist.js';
+import { BlacklistToken, IsTokenBlacklisted, getBlacklistSize } from '../../src/infrastructure/cache/tokenBlacklist.js';
 import { generateTestToken } from '../helper/httpHelper.js';
 
 describe('Auth Service Tests', () => {

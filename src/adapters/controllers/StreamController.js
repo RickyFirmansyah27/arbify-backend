@@ -1,8 +1,8 @@
-import { SubscribeToTicks, UnsubscribeFromTicks } from '../../service/binanceService.js';
-import { FetchWhaleAlertsLive } from '../../service/whaleAlertService.js';
+import { SubscribeToTicks, UnsubscribeFromTicks } from '../../infrastructure/services/binanceService.js';
+import { FetchWhaleAlertsLive } from '../gateways/WhaleAlertGateway.js';
 import { Logger } from '../../infrastructure/logger/index.js';
 import { COIN_KEYS } from '../../infrastructure/config/coinConfig.js';
-import { GetCachedScan, GetOpportunitiesForCoin } from '../../service/scannerService.js';
+import { GetCachedScan, GetOpportunitiesForCoin } from '../../core/usecases/scanner/scannerService.js';
 
 const log = Logger.with('StreamController');
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || '*';

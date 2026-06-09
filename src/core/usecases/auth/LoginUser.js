@@ -1,6 +1,6 @@
 import { sign } from 'hono/jwt';
 import { JWT_SECRET } from '../../../infrastructure/config/authConfig.js';
-import { GetUserByUsername, GetUserByEmail } from '../../../service/dbService.js';
+import { GetUserByUsername, GetUserByEmail } from '../../../infrastructure/database/dbService.js';
 import { VerifyPassword } from './cryptoHelper.js';
 import { ValidationError, ForbiddenError } from '../../../shared/utils/customErrors.js';
 

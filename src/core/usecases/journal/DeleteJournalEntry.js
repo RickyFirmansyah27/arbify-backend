@@ -1,5 +1,5 @@
 import { ForbiddenError, ValidationError, NotFoundError } from '../../../shared/utils/customErrors.js';
-import { DeleteTradeJournalEntry } from '../../../service/dbService.js';
+import { DeleteTradeJournalEntry } from '../../../infrastructure/database/dbService.js';
 
 export const DeleteJournalEntry = async ({ user, id }) => {
   if (user.role === 'FREE') {

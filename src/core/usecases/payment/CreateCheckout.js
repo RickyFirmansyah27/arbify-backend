@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 import { ValidationError } from '../../../shared/utils/customErrors.js';
-import { CreateOrder } from '../../../service/dbService.js';
-import { createDokuCheckout } from '../../../service/dokuService.js';
-import { createMidtransTransaction } from '../../../service/midtransService.js';
+import { CreateOrder } from '../../../infrastructure/database/dbService.js';
+import { DokuGateway } from '../../../adapters/gateways/DokuGateway.js';
+import { MidtransGateway } from '../../../adapters/gateways/MidtransGateway.js';
 
 const PRICES = {
   STARTER: 75000,
@@ -50,7 +50,7 @@ export const CreateCheckout = async ({ user, tier }) => {
   };
 
   try {
-    const midtransResult = await createMidtransTransaction({
+    const midtransResult = await MidtransGateway.createTransaction({
       orderId,
       amount,
       description,
@@ -67,7 +67,7 @@ export const CreateCheckout = async ({ user, tier }) => {
       redirect_url: midtransResult.redirect_url,
     };
   } catch {
-    const dokuResult = await createDokuCheckout({
+    const dokuResult = await DokuGateway.createCheckout({
       invoiceNumber: orderId,
       amount,
       description,

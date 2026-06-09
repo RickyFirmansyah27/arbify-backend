@@ -1,6 +1,6 @@
 import { ValidationError, ForbiddenError } from '../../../shared/utils/customErrors.js';
-import { GetOrderById, UpdateOrderStatus } from '../../../service/dbService.js';
-import { verifyDokuWebhookSignature } from '../../../service/dokuService.js';
+import { GetOrderById, UpdateOrderStatus } from '../../../infrastructure/database/dbService.js';
+import { DokuGateway } from '../../../adapters/gateways/DokuGateway.js';
 import { processSuccessfulPayment } from './paymentHelper.js';
 
 export const ProcessDokuNotification = async ({ headers, rawBody, path }) => {
@@ -8,7 +8,7 @@ export const ProcessDokuNotification = async ({ headers, rawBody, path }) => {
   let isValid = true;
 
   if (isProduction) {
-    isValid = verifyDokuWebhookSignature(headers, rawBody, path);
+    isValid = DokuGateway.verifyWebhookSignature(headers, rawBody, path);
   }
 
   if (!isValid) {

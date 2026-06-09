@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { ForbiddenError } from '../../../shared/utils/customErrors.js';
-import { UpdateUserApiKey } from '../../../service/dbService.js';
+import { UpdateUserApiKey } from '../../../infrastructure/database/dbService.js';
 
 export const GenerateApiKey = async ({ userId, userRole }) => {
   if (userRole !== 'ELITE') {

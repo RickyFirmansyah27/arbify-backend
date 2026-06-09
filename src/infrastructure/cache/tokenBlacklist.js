@@ -1,4 +1,4 @@
-import { redisSetex, redisExists } from '../infrastructure/config/redis.js';
+import { redisSetex, redisExists } from '../config/redis.js';
 
 const PREFIX = 'blacklist:';
 
@@ -14,14 +14,19 @@ const cleanupInterval = globalThis.setInterval(() => {
     }
   }
 }, 120 * 1000);
+
 if (cleanupInterval && typeof cleanupInterval.unref === 'function') {
   cleanupInterval.unref();
 }
 
-const redisKey = (token) => `${PREFIX}${token}`;
+const redisKey = (token) => {
+  return `${PREFIX}${token}`;
+};
 
 export const BlacklistToken = async (token, exp) => {
-  if (!token) return;
+  if (!token) {
+    return;
+  }
 
   const ttl = Math.max(60, Math.floor((exp * 1000 - Date.now()) / 1000));
   
@@ -37,14 +42,20 @@ export const BlacklistToken = async (token, exp) => {
 
   inMemoryBlacklist.add(token);
   if (ttl > 0) {
-    setTimeout(() => inMemoryBlacklist.delete(token), ttl * 1000);
+    setTimeout(() => {
+      inMemoryBlacklist.delete(token);
+    }, ttl * 1000);
   }
 };
 
 export const IsTokenBlacklisted = async (token) => {
-  if (!token) return false;
+  if (!token) {
+    return false;
+  }
 
-  if (inMemoryBlacklist.has(token)) return true;
+  if (inMemoryBlacklist.has(token)) {
+    return true;
+  }
 
   // Check if we verified this token is valid (not blacklisted) recently
   const now = Date.now();
@@ -70,4 +81,6 @@ export const IsTokenBlacklisted = async (token) => {
   return false;
 };
 
-export const getBlacklistSize = () => inMemoryBlacklist.size;
+export const getBlacklistSize = () => {
+  return inMemoryBlacklist.size;
+};

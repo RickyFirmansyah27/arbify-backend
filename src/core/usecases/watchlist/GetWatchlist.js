@@ -1,7 +1,7 @@
 import { UnauthorizedError } from '../../../shared/utils/customErrors.js';
-import { GetWatchlistByUser } from '../../../service/dbService.js';
-import { GetCachedScan } from '../../../service/scannerService.js';
-import { GetCachedMarketData } from '../../../service/aggregatorService.js';
+import { GetWatchlistByUser } from '../../../infrastructure/database/dbService.js';
+import { GetCachedScan } from '../scanner/scannerService.js';
+import { GetCachedMarketData } from '../../../infrastructure/services/aggregatorService.js';
 import { watchlistCache } from './watchlistCache.js';
 
 const WATCHLIST_CACHE_TTL_MS = 30000;

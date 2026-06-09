@@ -1,4 +1,4 @@
-import { GetCachedUSDIDR } from '../../../service/aggregatorService.js';
+import { GetCachedUSDIDR } from '../../../infrastructure/services/aggregatorService.js';
 
 export const GetExchangeRate = () => {
   const rate = GetCachedUSDIDR();

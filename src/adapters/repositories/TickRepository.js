@@ -1,4 +1,4 @@
-import * as QUERIES from '../../queries/dbQueries.js';
+import * as QUERIES from '../../infrastructure/database/queries.js';
 import { binanceClient, withRetry } from '../../infrastructure/config/axiosClient.js';
 import { Logger } from '../../infrastructure/logger/index.js';
 

@@ -1,11 +1,11 @@
 import { binanceClient, bybitClient, exchangeRateClient, withRetry } from '../../infrastructure/config/axiosClient.js';
 import { Logger } from '../../infrastructure/logger/index.js';
 import { coinConfig, COIN_KEYS } from '../../infrastructure/config/coinConfig.js';
-import { FetchGateioBatch } from '../../service/gateioService.js';
-import { FetchTokocryptoBatch } from '../../service/tokocryptoService.js';
-import { FetchIndodaxBatch } from '../../service/indodaxService.js';
-import { FetchRekuBatch } from '../../service/rekuService.js';
-import { FetchPintuBatch } from '../../service/pintuService.js';
+import { FetchGateioBatch } from './Cex/GateioGateway.js';
+import { FetchTokocryptoBatch } from './Cex/TokocryptoGateway.js';
+import { FetchIndodaxBatch } from './Cex/IndodaxGateway.js';
+import { FetchRekuBatch } from './Cex/RekuGateway.js';
+import { FetchPintuBatch } from './Cex/PintuGateway.js';
 import _ from 'lodash';
 
 const log = Logger.with('CexExchangeGateway');

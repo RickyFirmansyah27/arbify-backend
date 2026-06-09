@@ -1,13 +1,8 @@
-import { gateioClient, withRetry } from '../infrastructure/config/axiosClient.js';
-import { Logger } from '../infrastructure/logger/index.js';
+import { gateioClient, withRetry } from '../../../infrastructure/config/axiosClient.js';
+import { Logger } from '../../../infrastructure/logger/index.js';
 
-const log = Logger.with('GateioService');
+const log = Logger.with('GateioGateway');
 
-/**
- * All Gate.io SPOT ticker symbols for supported coins.
- * Format: COIN_USDT (Gate.io spot uses underscore separator)
- * Verified against Gate.io spot market listings May 2026.
- */
 const GATEIO_SYMBOLS = {
   btc:   'BTC_USDT',
   eth:   'ETH_USDT',
@@ -41,8 +36,8 @@ const GATEIO_SYMBOLS = {
   egld:  'EGLD_USDT',
   flow:  'FLOW_USDT',
   axs:   'AXS_USDT',
-  sand:  'SAND_USDT',  // FIXED: was 'THE-SANDBOX' (wrong)
-  mana:  'MANA_USDT',  // FIXED: was 'DECENTRALAND' (wrong)
+  sand:  'SAND_USDT',
+  mana:  'MANA_USDT',
   chz:   'CHZ_USDT',
   ape:   'APE_USDT',
   aave:  'AAVE_USDT',
@@ -62,7 +57,6 @@ const GATEIO_SYMBOLS = {
 
 const COIN_KEYS = Object.keys(GATEIO_SYMBOLS);
 
-// Build a reverse lookup map for fast ticker matching
 const symbolToCoin = {};
 COIN_KEYS.forEach((coin) => {
   symbolToCoin[GATEIO_SYMBOLS[coin]] = coin;

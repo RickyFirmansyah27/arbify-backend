@@ -1,5 +1,5 @@
 import _ from 'lodash';
-import { RunSpreadScan, GetCachedScan, GetOpportunitiesForCoin } from '../../../service/scannerService.js';
+import { RunSpreadScan, GetCachedScan, GetOpportunitiesForCoin } from '../scanner/scannerService.js';
 import { ForbiddenError } from '../../../shared/utils/customErrors.js';
 
 const FREE_COINS = new Set(['btc', 'eth', 'bnb']);

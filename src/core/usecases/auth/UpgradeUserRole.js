@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { ForbiddenError, ValidationError } from '../../../shared/utils/customErrors.js';
-import { UpdateUserRole as DbUpdateUserRole, UpdateUserApiKey } from '../../../service/dbService.js';
+import { UpdateUserRole as DbUpdateUserRole, UpdateUserApiKey } from '../../../infrastructure/database/dbService.js';
 
 export const UpgradeUserRole = async ({ user, role }) => {
   if (user.username !== 'owner') {

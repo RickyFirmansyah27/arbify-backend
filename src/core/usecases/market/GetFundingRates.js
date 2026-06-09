@@ -1,4 +1,4 @@
-import { GetFundingRates as FetchFundingRates } from '../../../service/fundingService.js';
+import { GetFundingRates as FetchFundingRates } from '../../../adapters/gateways/FundingGateway.js';
 import { ForbiddenError } from '../../../shared/utils/customErrors.js';
 
 export const GetFundingRates = async ({ user }) => {

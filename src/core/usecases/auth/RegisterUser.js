@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { ValidationError } from '../../../shared/utils/customErrors.js';
-import { GetUserByUsername, GetUserByEmail, CreateUserWithVerification } from '../../../service/dbService.js';
-import { sendVerificationEmail } from '../../../service/emailService.js';
+import { GetUserByUsername, GetUserByEmail, CreateUserWithVerification } from '../../../infrastructure/database/dbService.js';
+import { EmailGateway } from '../../../adapters/gateways/EmailGateway.js';
 import { HashPassword } from './cryptoHelper.js';
 
 export const RegisterUser = async ({ username, email, password }) => {
@@ -47,7 +47,7 @@ export const RegisterUser = async ({ username, email, password }) => {
     expires,
   });
 
-  sendVerificationEmail({ email: sanitizedEmail, username: sanitizedUsername, token })
+  EmailGateway.sendVerificationEmail({ email: sanitizedEmail, username: sanitizedUsername, token })
     .catch(() => {});
 
   return { userId, username: sanitizedUsername, email: sanitizedEmail };

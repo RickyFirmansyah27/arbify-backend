@@ -1,5 +1,5 @@
 import { ValidationError, ForbiddenError, UnauthorizedError } from '../../../shared/utils/customErrors.js';
-import { UpdateWatchlistThreshold } from '../../../service/dbService.js';
+import { UpdateWatchlistThreshold } from '../../../infrastructure/database/dbService.js';
 import { watchlistCache } from './watchlistCache.js';
 
 export const UpdateThreshold = async ({ user, coin, threshold_score }) => {

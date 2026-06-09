@@ -1,5 +1,5 @@
 import { ForbiddenError, ValidationError } from '../../../shared/utils/customErrors.js';
-import { AddTradeJournalEntry } from '../../../service/dbService.js';
+import { AddTradeJournalEntry } from '../../../infrastructure/database/dbService.js';
 
 export const AddJournalEntry = async ({ user, body }) => {
   if (user.role === 'FREE') {

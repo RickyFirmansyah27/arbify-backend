@@ -1,9 +1,8 @@
 import { verify } from 'hono/jwt';
 import { getCookie } from 'hono/cookie';
-import { BaseResponse } from '../../helper/baseResponse.js';
-import { GetUserById } from '../../service/dbService.js';
+import { GetUserById } from '../database/dbService.js';
 import { JWT_SECRET } from '../config/authConfig.js';
-import { IsTokenBlacklisted } from '../../service/tokenBlacklist.js';
+import { IsTokenBlacklisted } from '../cache/tokenBlacklist.js';
 
 const extractToken = (c) => {
   const cookieToken = getCookie(c, 'token');
@@ -48,12 +47,12 @@ const findUser = async (token) => {
 export const requireAuth = async (c, next) => {
   const token = extractToken(c);
   if (!token) {
-    return BaseResponse(c, 'Otorisasi diperlukan. Silakan login terlebih dahulu.', 'unauthorized');
+    return c.json({ success: false, message: 'Otorisasi diperlukan. Silakan login terlebih dahulu.' }, 401);
   }
 
   const { user, payload } = await findUser(token);
   if (!user) {
-    return BaseResponse(c, 'Sesi Anda telah diakhiri atau tidak valid. Silakan login kembali.', 'unauthorized');
+    return c.json({ success: false, message: 'Sesi Anda telah diakhiri atau tidak valid. Silakan login kembali.' }, 401);
   }
 
   c.set('user', user);

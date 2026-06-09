@@ -1,16 +1,14 @@
-import { pintuClient, withRetry } from '../infrastructure/config/axiosClient.js';
-import { Logger } from '../infrastructure/logger/index.js';
+import { pintuClient, withRetry } from '../../../infrastructure/config/axiosClient.js';
+import { Logger } from '../../../infrastructure/logger/index.js';
 
-const log = Logger.with('PintuService');
+const log = Logger.with('PintuGateway');
 
-/**
- * Fetch all Pintu coin prices in IDR.
- * @returns {Promise<object>}
- */
 export const FetchPintuBatch = async () => {
   try {
     const response = await withRetry(
-      () => pintuClient.get('/trade/price-changes'),
+      () => {
+        return pintuClient.get('/trade/price-changes');
+      },
       {
         maxRetries: 3,
         baseDelayMs: 1000,
@@ -29,17 +27,13 @@ export const FetchPintuBatch = async () => {
     const out = {};
     payload.forEach((item) => {
       if (item && item.pair && item.latestPrice && item.pair.toLowerCase().endsWith('/idr')) {
-        // e.g. pair adalah "btc/idr", extract "btc"
         const coin = item.pair.split('/')[0].toLowerCase();
         const val = parseFloat(item.latestPrice);
-        // Pintu API hanya menyediakan latestPrice (tidak ada bid/ask endpoint publik).
-        // Estimasi spread orderbook ±0.15% (konservatif, typical untuk IDR exchange)
-        // agar scanner dapat mendeteksi peluang yang melibatkan Pintu secara realistis.
         const halfSpread = val * 0.0015;
         out[coin] = {
           price: val,
-          bid:   val - halfSpread, // estimated best bid
-          ask:   val + halfSpread  // estimated best ask
+          bid:   val - halfSpread,
+          ask:   val + halfSpread
         };
       }
     });
@@ -51,11 +45,6 @@ export const FetchPintuBatch = async () => {
   return {};
 };
 
-/**
- * Fetch the price of a given coin from Pintu API in IDR.
- * @param {string} coin 
- * @returns {Promise<number|null>}
- */
 export const FetchPintuPrice = async (coin) => {
   try {
     const prices = await FetchPintuBatch();

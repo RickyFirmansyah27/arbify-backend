@@ -1,5 +1,5 @@
 import _ from 'lodash';
-import { RunSpreadScan, GetCachedScan } from '../../../service/scannerService.js';
+import { RunSpreadScan, GetCachedScan } from '../scanner/scannerService.js';
 import { ForbiddenError, RateLimitError } from '../../../shared/utils/customErrors.js';
 
 const freeMatrixRequests = new Map();

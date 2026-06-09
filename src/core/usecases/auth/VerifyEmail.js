@@ -1,4 +1,4 @@
-import { GetUserByVerificationToken, GetUserByEmail, MarkEmailVerified } from '../../../service/dbService.js';
+import { GetUserByVerificationToken, GetUserByEmail, MarkEmailVerified } from '../../../infrastructure/database/dbService.js';
 import { Logger } from '../../../infrastructure/logger/index.js';
 
 const log = Logger.with('VerifyEmail');

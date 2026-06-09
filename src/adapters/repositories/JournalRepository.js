@@ -1,4 +1,4 @@
-import * as QUERIES from '../../queries/dbQueries.js';
+import * as QUERIES from '../../infrastructure/database/queries.js';
 import { TradeJournal } from '../../core/entities/TradeJournal.js';
 
 export class JournalRepository {

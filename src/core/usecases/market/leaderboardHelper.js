@@ -1,4 +1,4 @@
-import { QueryLeaderboardRoutes, QueryLeaderboardCoins } from '../../../service/dbService.js';
+import { QueryLeaderboardRoutes, QueryLeaderboardCoins } from '../../../infrastructure/database/dbService.js';
 
 let leaderboardCache = null;
 let leaderboardLastFetch = 0;

@@ -1,5 +1,5 @@
 import { ValidationError, NotFoundError } from '../../../shared/utils/customErrors.js';
-import { GetOrderById } from '../../../service/dbService.js';
+import { GetOrderById } from '../../../infrastructure/database/dbService.js';
 
 export const GetPaymentStatus = async ({ user, orderId }) => {
   if (!orderId) {

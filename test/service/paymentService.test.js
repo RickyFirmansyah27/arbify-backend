@@ -1,7 +1,7 @@
 import { describe, it, before, after } from 'node:test';
 import { strict as assert } from 'node:assert';
-import * as midtransService from '../../src/service/midtransService.js';
-import * as dokuService from '../../src/service/dokuService.js';
+import { MidtransGateway } from '../../src/adapters/gateways/MidtransGateway.js';
+import { DokuGateway } from '../../src/adapters/gateways/DokuGateway.js';
 
 describe('Payment Service Tests', () => {
   let originalFetch;
@@ -33,7 +33,7 @@ describe('Payment Service Tests', () => {
         };
       };
 
-      const result = await midtransService.createMidtransTransaction({
+      const result = await MidtransGateway.createTransaction({
         orderId: 'ORDER-123',
         amount: 150000,
         description: 'Starter Tier Upgrade',
@@ -54,24 +54,22 @@ describe('Payment Service Tests', () => {
         signature_key: 'expected-sig-key'
       };
 
-      // Since signature depends on server key, we can test with a mocked validation
-      const isValid = midtransService.verifyMidtransWebhookSignature(notification);
-      // It should be false since the signature_key is invalid for the mocked server key
+      const isValid = MidtransGateway.verifyWebhookSignature(notification);
       assert.equal(isValid, false);
     });
 
     it('should parse Midtrans transaction status correctly', () => {
-      assert.equal(midtransService.parseMidtransTransactionStatus({ transaction_status: 'settlement' }), 'SUCCESS');
-      assert.equal(midtransService.parseMidtransTransactionStatus({ transaction_status: 'capture', fraud_status: 'accept' }), 'SUCCESS');
-      assert.equal(midtransService.parseMidtransTransactionStatus({ transaction_status: 'pending' }), 'PENDING');
-      assert.equal(midtransService.parseMidtransTransactionStatus({ transaction_status: 'expire' }), 'EXPIRED');
-      assert.equal(midtransService.parseMidtransTransactionStatus({ transaction_status: 'deny' }), 'FAILED');
+      assert.equal(MidtransGateway.parseTransactionStatus({ transaction_status: 'settlement' }), 'SUCCESS');
+      assert.equal(MidtransGateway.parseTransactionStatus({ transaction_status: 'capture', fraud_status: 'accept' }), 'SUCCESS');
+      assert.equal(MidtransGateway.parseTransactionStatus({ transaction_status: 'pending' }), 'PENDING');
+      assert.equal(MidtransGateway.parseTransactionStatus({ transaction_status: 'expire' }), 'EXPIRED');
+      assert.equal(MidtransGateway.parseTransactionStatus({ transaction_status: 'deny' }), 'FAILED');
     });
   });
 
   describe('DOKU Service', () => {
     it('should generate DOKU signature', () => {
-      const signature = dokuService.generateDokuSignature(
+      const signature = DokuGateway.generateSignature(
         'req-123',
         '2026-06-08T10:00:00Z',
         '/checkout/v1/payment',
@@ -100,7 +98,7 @@ describe('Payment Service Tests', () => {
         };
       };
 
-      const result = await dokuService.createDokuCheckout({
+      const result = await DokuGateway.createCheckout({
         invoiceNumber: 'INV-123',
         amount: 150000,
         description: 'Starter Tier Upgrade',
@@ -119,7 +117,7 @@ describe('Payment Service Tests', () => {
         'signature': 'HMACSHA256=invalidsig'
       };
       const rawBody = JSON.stringify({ amount: 150000 });
-      const isValid = dokuService.verifyDokuWebhookSignature(headers, rawBody);
+      const isValid = DokuGateway.verifyWebhookSignature(headers, rawBody);
       assert.equal(isValid, false);
     });
   });

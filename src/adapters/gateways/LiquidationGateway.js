@@ -1,16 +1,17 @@
 import WebSocket from 'ws';
-import { Logger } from '../infrastructure/logger/index.js';
+import { Logger } from '../../infrastructure/logger/index.js';
 
-const log = Logger.with('LiquidationService');
+const log = Logger.with('LiquidationGateway');
 
-// In-memory cache for liquidations (stores max 30 items)
 const liquidationCache = [];
 let ws = null;
 let isReconnecting = false;
 let reconnectTimer = null;
 let reconnectAttempts = 0;
 
-export const GetLatestLiquidations = () => liquidationCache;
+export const GetLatestLiquidations = () => {
+  return liquidationCache;
+};
 
 export const InitLiquidationWebSocket = () => {
   if (ws) {
@@ -45,13 +46,12 @@ export const InitLiquidationWebSocket = () => {
       if (payload && payload.e === 'forceOrder' && payload.o) {
         const o = payload.o;
         const symbol = o.s.toUpperCase();
-        const side = o.S; // 'SELL' (Long liquidation) or 'BUY' (Short liquidation)
+        const side = o.S;
         const quantity = parseFloat(o.q);
         const avgPrice = parseFloat(o.ap);
         const amountUsd = quantity * avgPrice;
         const timestamp = o.T;
 
-        // Filter: only keep large liquidations (> $5,000 USD) to avoid noise
         if (amountUsd >= 5000) {
           const liquidation = {
             id: 'liq_' + timestamp + '_' + Math.random().toString(36).substring(2, 5),
@@ -66,7 +66,6 @@ export const InitLiquidationWebSocket = () => {
 
           liquidationCache.unshift(liquidation);
 
-          // Limit cache to 30 items
           if (liquidationCache.length > 30) {
             liquidationCache.pop();
           }
@@ -89,14 +88,18 @@ export const InitLiquidationWebSocket = () => {
 };
 
 const ScheduleReconnect = () => {
-  if (isReconnecting) return;
+  if (isReconnecting) {
+    return;
+  }
   isReconnecting = true;
   reconnectAttempts++;
 
   const delay = Math.min(5000 * Math.pow(2, reconnectAttempts - 1) + Math.floor(Math.random() * 2000), 60000);
   log.info(`Liquidation WS Reconnecting in ${(delay / 1000).toFixed(1)}s...`);
 
-  if (reconnectTimer) clearTimeout(reconnectTimer);
+  if (reconnectTimer) {
+    clearTimeout(reconnectTimer);
+  }
   reconnectTimer = setTimeout(() => {
     isReconnecting = false;
     reconnectTimer = null;

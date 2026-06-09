@@ -1,5 +1,5 @@
-import { calculateSlippage } from '../../../service/slippageService.js';
-import { GetCachedUSDIDR } from '../../../service/aggregatorService.js';
+import { calculateSlippage } from '../../../adapters/gateways/SlippageGateway.js';
+import { GetCachedUSDIDR } from '../../../infrastructure/services/aggregatorService.js';
 import { ForbiddenError, ValidationError } from '../../../shared/utils/customErrors.js';
 
 export const CalculateSlippageEstimation = async ({ user, coin, buyExchange, sellExchange, capitalUsd = 10000 }) => {

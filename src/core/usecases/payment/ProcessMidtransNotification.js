@@ -1,6 +1,6 @@
 import { ValidationError, ForbiddenError } from '../../../shared/utils/customErrors.js';
-import { GetOrderById, UpdateOrderStatus } from '../../../service/dbService.js';
-import { verifyMidtransWebhookSignature, parseMidtransTransactionStatus } from '../../../service/midtransService.js';
+import { GetOrderById, UpdateOrderStatus } from '../../../infrastructure/database/dbService.js';
+import { MidtransGateway } from '../../../adapters/gateways/MidtransGateway.js';
 import { processSuccessfulPayment } from './paymentHelper.js';
 
 export const ProcessMidtransNotification = async ({ notification }) => {
@@ -12,7 +12,7 @@ export const ProcessMidtransNotification = async ({ notification }) => {
 
   const isProduction = process.env.NODE_ENV === 'production';
   if (isProduction) {
-    const isValid = verifyMidtransWebhookSignature(notification);
+    const isValid = MidtransGateway.verifyWebhookSignature(notification);
     if (!isValid) {
       throw new ForbiddenError('Invalid signature');
     }
@@ -27,7 +27,7 @@ export const ProcessMidtransNotification = async ({ notification }) => {
     return { success: true, message: 'Already processed' };
   }
 
-  const normalizedStatus = parseMidtransTransactionStatus(notification);
+  const normalizedStatus = MidtransGateway.parseTransactionStatus(notification);
 
   if (normalizedStatus === 'SUCCESS') {
     await processSuccessfulPayment(order, orderId);

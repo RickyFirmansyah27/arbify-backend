@@ -1,19 +1,19 @@
-import { QueryHistoryTicks, QueryDatabaseStats, QueryLedger, QueryLatestRealtimeTick, GetTicksForHeatmap } from '../../service/dbService.js';
-import { GetCachedUSDIDR } from '../../service/aggregatorService.js';
-import { BaseResponse } from '../../helper/baseResponse.js';
+import { QueryHistoryTicks, QueryDatabaseStats, QueryLedger, QueryLatestRealtimeTick, GetTicksForHeatmap } from '../../infrastructure/database/dbService.js';
+import { GetCachedUSDIDR } from '../../infrastructure/services/aggregatorService.js';
+import { BaseResponse } from '../../shared/utils/baseResponse.js';
 
 export const TrackerController = {
   getLatestPrice: async (c) => {
     const symbol = c.req.param('symbol');
     const tick = await QueryLatestRealtimeTick(symbol);
     if (!tick) {
-      return BaseResponse(c, 'No price tick found for this symbol', 'error', null, 404);
+      return c.json({ success: false, message: 'No price tick found for this symbol' }, 404);
     }
-    return BaseResponse(c, 'Successfully retrieved latest price', 'success', {
+    return BaseResponse(c, {
       symbol: String(tick.symbol).toUpperCase(),
       price: tick.price,
       timestamp: Number(tick.timestamp)
-    });
+    }, 'Successfully retrieved latest price');
   },
 
   getPriceHistory: async (c) => {
@@ -30,7 +30,7 @@ export const TrackerController = {
       binance_price: row.price,
       event_time: Number(row.timestamp)
     }));
-    return BaseResponse(c, 'Successfully retrieved price history', 'success', mappedHistory);
+    return BaseResponse(c, mappedHistory, 'Successfully retrieved price history');
   },
 
   getPriceStats: async (c) => {
@@ -42,7 +42,7 @@ export const TrackerController = {
       windowSeconds = parsed;
     }
     const stats = await QueryDatabaseStats(symbol, windowSeconds);
-    return BaseResponse(c, 'Successfully retrieved price stats', 'success', stats);
+    return BaseResponse(c, stats, 'Successfully retrieved price stats');
   },
 
   getLedger: async (c) => {
@@ -52,7 +52,7 @@ export const TrackerController = {
     const duration = Math.max(172800, parseInt(c.req.query('duration') || '172800', 10));
 
     const result = await QueryLedger(symbol, duration, page, pageSize);
-    return BaseResponse(c, 'Successfully retrieved tick ledger', 'success', result);
+    return BaseResponse(c, result, 'Successfully retrieved tick ledger');
   },
 
   getSpreadHeatmap: async (c) => {
@@ -61,7 +61,7 @@ export const TrackerController = {
     const sellExchange = c.req.query('sellExchange');
 
     if (!coin || !buyExchange || !sellExchange) {
-      return BaseResponse(c, 'Query parameters coin, buyExchange, and sellExchange are required.', 'error', null, 400);
+      return c.json({ success: false, message: 'Query parameters coin, buyExchange, and sellExchange are required.' }, 400);
     }
 
     const symbol = (coin + 'usdt').toLowerCase();
@@ -118,7 +118,7 @@ export const TrackerController = {
         mockGrid.push(row);
       }
 
-      return BaseResponse(c, 'FREE Tier Teaser Heatmap loaded successfully', 'success', {
+      return BaseResponse(c, {
         roleLocked: true,
         lookbackDays: 0,
         grid: mockGrid,
@@ -127,7 +127,7 @@ export const TrackerController = {
           hour: 22, // 22:00
           median: 1.45
         }
-      });
+      }, 'FREE Tier Teaser Heatmap loaded successfully');
     }
 
     try {
@@ -195,7 +195,7 @@ export const TrackerController = {
         });
       });
 
-      return BaseResponse(c, 'Spread Heatmap loaded successfully', 'success', {
+      return BaseResponse(c, {
         roleLocked: false,
         lookbackDays,
         grid: finalGrid,
@@ -204,9 +204,9 @@ export const TrackerController = {
           hour: bestHour,
           median: maxMedian
         } : null
-      });
+      }, 'Spread Heatmap loaded successfully');
     } catch (err) {
-      return BaseResponse(c, `Failed to load heatmap: ${err.message}`, 'error', null, 500);
+      return c.json({ success: false, message: `Failed to load heatmap: ${err.message}` }, 500);
     }
   },
 };

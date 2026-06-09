@@ -1,8 +1,8 @@
 import WebSocket from 'ws';
-import { Logger } from '../infrastructure/logger/index.js';
-import { InsertRealtimeTick } from './dbService.js';
-import { subscribe, unsubscribe, broadcast } from '../utils/websocket.js';
-import { config } from '../infrastructure/config/globalConfig.js';
+import { Logger } from '../logger/index.js';
+import { InsertRealtimeTick } from '../database/dbService.js';
+import { subscribe, unsubscribe, broadcast } from '../web/websocket.js';
+import { config } from '../config/globalConfig.js';
 import _ from 'lodash';
 
 const log = Logger.with('BinanceWS');
@@ -19,8 +19,6 @@ let ws = null;
 let isReconnecting = false;
 let reconnectTimer = null;
 let reconnectAttempts = 0;
-
-// ─── SSE Subscriptions ───────────────────────────────────────────────────────
 
 export const SubscribeToTicks = (symbol, callback) => {
   const currentCount = subscribe(symbol, callback);
@@ -42,15 +40,12 @@ const BroadcastTick = (symbol, price, timestamp) => {
   });
 };
 
-// ─── WebSocket Connection ─────────────────────────────────────────────────────
-
 export const InitBinanceWebSocket = () => {
   if (ws) {
     log.warn('WebSocket connection already exists, skipping initialization');
     return;
   }
 
-  // Dynamically build the combined stream url for all 50 coins
   const streams = _.map(COINS, (c) => `${c}usdt@ticker`).join('/');
   const binanceWsUrl = `${config.ws.binanceUrl}?streams=${streams}`;
 
@@ -129,7 +124,6 @@ const ScheduleReconnect = () => {
   isReconnecting = true;
   reconnectAttempts++;
 
-  // Add random jitter of 0-2000ms to reconnect delay to avoid synchronization issues
   const delay = Math.min(5000 * Math.pow(2, reconnectAttempts - 1) + Math.floor(Math.random() * 2000), 60000);
   const delaySec = (delay / 1000).toFixed(1);
   log.info(`Auto-reconnect triggered. Retrying in ${delaySec}s (attempt #${reconnectAttempts})...`);
