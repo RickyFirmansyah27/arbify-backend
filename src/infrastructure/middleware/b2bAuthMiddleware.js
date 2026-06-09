@@ -1,17 +1,12 @@
-import { GetUserByApiKey } from '../service/dbService.js';
-import { BaseResponse } from '../helper/baseResponse.js';
-import { Logger } from '../infrastructure/logger/index.js';
+import { GetUserByApiKey } from '../../service/dbService.js';
+import { BaseResponse } from '../../helper/baseResponse.js';
+import { Logger } from '../logger/index.js';
 
 const log = Logger.with('B2BAuth');
 
-/**
- * Middleware to enforce B2B API key authentication.
- * Checks header 'x-api-key' or query parameter 'api_key'.
- * Restricts access to premium accounts (PRO and ELITE tiers).
- */
 export const requireB2bAuth = async (c, next) => {
   const apiKey = c.req.header('x-api-key') || c.req.query('api_key');
-  
+
   if (!apiKey) {
     return BaseResponse(
       c,
@@ -22,7 +17,7 @@ export const requireB2bAuth = async (c, next) => {
 
   try {
     const user = await GetUserByApiKey(apiKey);
-    
+
     if (!user) {
       return BaseResponse(
         c,
@@ -41,7 +36,6 @@ export const requireB2bAuth = async (c, next) => {
       );
     }
 
-    // Attach user to context
     c.set('user', user);
     await next();
   } catch (err) {

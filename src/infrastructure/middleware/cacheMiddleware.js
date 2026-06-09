@@ -1,8 +1,7 @@
-import { config } from '../infrastructure/config/globalConfig.js';
+import { config } from '../config/globalConfig.js';
 
 const store = new Map();
 
-// Active cleanup of expired cache items to prevent memory leaks (runs every 60 seconds)
 const cleanupInterval = globalThis.setInterval(() => {
   const now = Date.now();
   for (const [key, value] of store.entries()) {
@@ -26,7 +25,6 @@ export const cacheMiddleware = (ttlMs = config.cache.ttlMs) => {
       if (!isExpired) {
         return c.json(cached.data);
       }
-      // Delete if expired to free memory early
       store.delete(key);
     }
 

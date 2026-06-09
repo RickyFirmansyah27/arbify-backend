@@ -1,6 +1,6 @@
-import { Logger } from '../infrastructure/logger/index.js';
-import { getRedis } from '../infrastructure/config/redis.js';
-import { config } from '../infrastructure/config/globalConfig.js';
+import { Logger } from '../logger/index.js';
+import { getRedis } from '../config/redis.js';
+import { config } from '../config/globalConfig.js';
 
 const log = Logger.with('RateLimiter');
 
@@ -20,9 +20,9 @@ const cleanupInterval = globalThis.setInterval(() => {
       const valid = timestamps.filter((t) => now - t < windowMs);
       if (valid.length === 0) {
         store.delete(ip);
-      } else {
-        store.set(ip, valid);
+        continue;
       }
+      store.set(ip, valid);
     }
   }
 }, Math.min(config.rateLimit.general.windowMs, config.rateLimit.auth.windowMs));
@@ -48,7 +48,9 @@ const checkInMemory = (store, ip, maxRequests, windowMs) => {
 
 const checkRedis = async (prefix, ip, maxRequests, windowMs) => {
   const r = getRedis();
-  if (!r) return null;
+  if (!r) {
+    return null;
+  }
 
   const key = redisKey(prefix, ip);
   const now = Date.now();

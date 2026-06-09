@@ -9,8 +9,8 @@ import { watchlistRoute } from './watchlistRoute.js';
 import { journalRoute } from './journalRoute.js';
 import { b2bRoute } from './b2bRoute.js';
 
-import { inMemoryRateLimiter } from '../middleware/rateLimiter.js';
-import { optionalAuth } from '../middleware/authMiddleware.js';
+import { inMemoryRateLimiter } from '../../middleware/rateLimiter.js';
+import { optionalAuth } from '../../middleware/authMiddleware.js';
 
 export const router = new Hono();
 
@@ -31,4 +31,3 @@ router.route('/tracker', trackerRoute);
 router.route('/stream', streamRoute);
 router.route('/arbitrage', arbitrageRoute);
 router.route('/b2b', b2bRoute);
-

@@ -1,13 +1,15 @@
 import { verify } from 'hono/jwt';
 import { getCookie } from 'hono/cookie';
-import { BaseResponse } from '../helper/baseResponse.js';
-import { GetUserById } from '../service/dbService.js';
-import { JWT_SECRET } from '../infrastructure/config/authConfig.js';
-import { IsTokenBlacklisted } from '../service/tokenBlacklist.js';
+import { BaseResponse } from '../../helper/baseResponse.js';
+import { GetUserById } from '../../service/dbService.js';
+import { JWT_SECRET } from '../config/authConfig.js';
+import { IsTokenBlacklisted } from '../../service/tokenBlacklist.js';
 
 const extractToken = (c) => {
   const cookieToken = getCookie(c, 'token');
-  if (cookieToken) return cookieToken;
+  if (cookieToken) {
+    return cookieToken;
+  }
 
   const authHeader = c.req.header('Authorization');
   if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -18,7 +20,9 @@ const extractToken = (c) => {
 };
 
 const findUser = async (token) => {
-  if (!token) return { user: null, payload: null };
+  if (!token) {
+    return { user: null, payload: null };
+  }
 
   if (await IsTokenBlacklisted(token)) {
     return { user: null, payload: null };

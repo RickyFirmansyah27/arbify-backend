@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
-import { PaymentController } from '../adapters/controllers/PaymentController.js';
-import { requireAuth } from '../middleware/authMiddleware.js';
-import { strictRateLimiter } from '../middleware/rateLimiter.js';
+import { PaymentController } from '../../../adapters/controllers/PaymentController.js';
+import { requireAuth } from '../../middleware/authMiddleware.js';
+import { strictRateLimiter } from '../../middleware/rateLimiter.js';
 
 export const paymentRoute = new Hono();
 

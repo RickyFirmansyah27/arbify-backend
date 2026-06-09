@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
-import { MarketController } from '../adapters/controllers/MarketController.js';
-import { cacheMiddleware } from '../middleware/cacheMiddleware.js';
-import { optionalAuth } from '../middleware/authMiddleware.js';
-import { config } from '../infrastructure/config/globalConfig.js';
+import { MarketController } from '../../../adapters/controllers/MarketController.js';
+import { cacheMiddleware } from '../../middleware/cacheMiddleware.js';
+import { optionalAuth } from '../../middleware/authMiddleware.js';
+import { config } from '../../config/globalConfig.js';
 
 export const marketRoute = new Hono();
 
@@ -17,4 +17,3 @@ marketRoute.get('/whale-alerts', optionalAuth, MarketController.getWhaleAlerts);
 marketRoute.get('/funding', optionalAuth, MarketController.getFundingRates);
 marketRoute.get('/liquidations', optionalAuth, MarketController.getLiquidations);
 marketRoute.get('/slippage', optionalAuth, MarketController.getSlippageEstimation);
-

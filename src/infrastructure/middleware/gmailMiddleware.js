@@ -1,16 +1,12 @@
-import { BaseResponse } from '../helper/baseResponse.js';
+import { BaseResponse } from '../../helper/baseResponse.js';
 
-/**
- * Middleware to restrict email field to only Google Mail domains (@gmail.com or @googlemail.com)
- */
 export const gmailOnly = async (c, next) => {
   try {
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req.json().catch(() => { return null; });
     if (!body) {
       return BaseResponse(c, 'Format request tidak valid.', 'badRequest');
     }
 
-    // Attach parsed body to context so next handlers can retrieve it without calling c.req.json() again
     c.set('parsedBody', body);
 
     const { email } = body;
@@ -20,7 +16,6 @@ export const gmailOnly = async (c, next) => {
 
     const emailStr = String(email).trim().toLowerCase();
 
-    // Regex checking standard Gmail address
     const gmailRegex = /^[a-zA-Z0-9._%+-]+@(gmail\.com|googlemail\.com)$/;
     if (!gmailRegex.test(emailStr)) {
       return BaseResponse(

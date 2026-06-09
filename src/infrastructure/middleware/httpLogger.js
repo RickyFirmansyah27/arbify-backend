@@ -1,4 +1,4 @@
-import { Logger } from '../infrastructure/logger/index.js';
+import { Logger } from '../logger/index.js';
 
 const log = Logger;
 
