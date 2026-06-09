@@ -12,10 +12,10 @@ import orderBy from 'lodash/orderBy.js';
 const log = Logger.with('MarketController');
 
 // ─── Leaderboard In-Memory Cache (BTN-05 fix) ──────────────────────────────────
-// Refresh every 5 minutes to optimize Turso DB reads (data 24h is slow-moving)
+// Refresh every 6 hours to optimize Turso DB reads (data 24h is slow-moving)
 let leaderboardCache = null;
 let leaderboardLastFetch = 0;
-const LEADERBOARD_TTL_MS = 300_000;
+const LEADERBOARD_TTL_MS = 21600000;
 
 const refreshLeaderboardCache = async () => {
   const [routes, coins] = await Promise.all([
