@@ -237,7 +237,8 @@ export const AuthController = {
       if (role === 'ELITE' && !apiKey) {
         apiKey = 'qr_' + crypto.randomBytes(16).toString('hex');
         await UpdateUserApiKey(user.id, apiKey);
-      } else if (role !== 'ELITE' && apiKey) {
+      }
+      if (role !== 'ELITE' && apiKey) {
         // Remove API key if downgraded
         await UpdateUserApiKey(user.id, null);
         apiKey = null;

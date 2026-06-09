@@ -93,8 +93,12 @@ export const WatchlistController = {
       // Enforce quota limits based on tier
       const coinCount = currentWatchlist.length;
       let limit = 999999; // Unlimited
-      if (user.role === 'FREE') limit = 3;
-      else if (user.role === 'STARTER') limit = 10;
+      if (user.role === 'FREE') {
+        limit = 3;
+      }
+      if (user.role === 'STARTER') {
+        limit = 10;
+      }
 
       // Allow owner full access
       if (user.username === 'owner') limit = 999999;
