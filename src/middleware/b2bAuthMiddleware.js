@@ -1,6 +1,6 @@
 import { GetUserByApiKey } from '../service/dbService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 
 const log = Logger.with('B2BAuth');
 

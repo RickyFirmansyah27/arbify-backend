@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { setupTestDb, seedTestDb, getTestDbClient, closeTestDb } from './helper/dbHelper.js';
 import { setupExchangeMock } from './helper/exchangeMock.js';
 import { requestApp } from './helper/httpHelper.js';
-import { tokocryptoClient, binanceClient } from '../src/config/axiosClient.js';
+import { tokocryptoClient, binanceClient } from '../src/infrastructure/config/axiosClient.js';
 
 describe('Test Infrastructure Setup Verification', () => {
   before(async () => {

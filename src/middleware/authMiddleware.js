@@ -2,7 +2,7 @@ import { verify } from 'hono/jwt';
 import { getCookie } from 'hono/cookie';
 import { BaseResponse } from '../helper/baseResponse.js';
 import { GetUserById } from '../service/dbService.js';
-import { JWT_SECRET } from '../config/authConfig.js';
+import { JWT_SECRET } from '../infrastructure/config/authConfig.js';
 import { IsTokenBlacklisted } from '../service/tokenBlacklist.js';
 
 const extractToken = (c) => {

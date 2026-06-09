@@ -1,5 +1,5 @@
-import { pintuClient, withRetry } from '../config/axiosClient.js';
-import { Logger } from '../helper/logger.js';
+import { pintuClient, withRetry } from '../infrastructure/config/axiosClient.js';
+import { Logger } from '../infrastructure/logger/index.js';
 
 const log = Logger.with('PintuService');
 

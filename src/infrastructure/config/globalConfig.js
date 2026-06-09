@@ -1,7 +1,9 @@
 import 'dotenv/config';
 
 const cleanEnvVar = (val) => {
-  if (typeof val !== 'string') return '';
+  if (typeof val !== 'string') {
+    return '';
+  }
   return val.trim().replace(/[\r\n]/g, '');
 };
 
@@ -12,13 +14,13 @@ export const config = {
   },
   cache: {
     ttlMs: Number(process.env.CACHE_TTL_MS) || 30000,
-    rateTtlMs: 600000, // 10 minutes
-    analyticsTtlMs: 300000, // 5 minutes
-    historyTtlMs: 60000, // 1 minute
-    statsTtlMs: 30000, // 30 seconds
-    leaderboardTtlMs: 5000, // 5 seconds
-    feesTtlMs: 86400000, // 24 hours
-    ledgerTtlMs: 15000, // 15 seconds
+    rateTtlMs: 600000,
+    analyticsTtlMs: 300000,
+    historyTtlMs: 60000,
+    statsTtlMs: 30000,
+    leaderboardTtlMs: 5000,
+    feesTtlMs: 86400000,
+    ledgerTtlMs: 15000,
   },
   redis: {
     url: process.env.REDIS_URL || '',

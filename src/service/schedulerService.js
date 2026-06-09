@@ -7,7 +7,7 @@ import { StartSpreadScanner } from './scannerService.js';
 import { StartTelegramBotPoller, StopTelegramBotPoller } from './telegramService.js';
 import { InitLiquidationWebSocket, CloseLiquidationWebSocket } from './liquidationService.js';
 import { verifySmtpConnection } from './emailService.js';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 
 const log = Logger.with('SchedulerService');
 

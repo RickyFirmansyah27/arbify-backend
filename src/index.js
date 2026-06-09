@@ -7,10 +7,10 @@ import { httpLogger } from './middleware/httpLogger.js';
 import { ErrorHandler } from './middleware/errorHandler.js';
 import { BaseResponse } from './helper/baseResponse.js';
 import { router } from './routes/index.js';
-import { Logger } from './helper/logger.js';
+import { Logger } from './infrastructure/logger/index.js';
 import { checkDbHealth } from './service/dbService.js';
 import { runStartupChecks } from './service/startupService.js';
-import { redisPing } from './config/redis.js';
+import { redisPing } from './infrastructure/config/redis.js';
 
 const log = Logger.with('Arbify');
 const PORT = process.env.PORT || 8080;

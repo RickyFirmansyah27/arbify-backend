@@ -1,6 +1,6 @@
 import { RunSpreadScan, GetCachedScan, GetOpportunitiesForCoin } from '../service/scannerService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 import _ from 'lodash';
 
 const log = Logger.with('ArbitrageController');

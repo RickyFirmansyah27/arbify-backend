@@ -1,6 +1,6 @@
-import { binanceClient, bybitClient, exchangeRateClient, withRetry } from '../config/axiosClient.js';
-import { Logger } from '../helper/logger.js';
-import { coinConfig, COIN_KEYS } from '../config/coinConfig.js';
+import { binanceClient, bybitClient, exchangeRateClient, withRetry } from '../infrastructure/config/axiosClient.js';
+import { Logger } from '../infrastructure/logger/index.js';
+import { coinConfig, COIN_KEYS } from '../infrastructure/config/coinConfig.js';
 import { FetchGateioBatch } from './gateioService.js';
 import { FetchTokocryptoBatch } from './tokocryptoService.js';
 import { FetchIndodaxBatch } from './indodaxService.js';

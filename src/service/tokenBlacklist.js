@@ -1,4 +1,4 @@
-import { redisSetex, redisExists } from '../config/redis.js';
+import { redisSetex, redisExists } from '../infrastructure/config/redis.js';
 
 const PREFIX = 'blacklist:';
 

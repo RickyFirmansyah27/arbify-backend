@@ -1,6 +1,6 @@
-import { binanceClient, bybitClient, gateioClient, withRetry } from '../config/axiosClient.js';
-import { Logger } from '../helper/logger.js';
-import { coinConfig, COIN_KEYS } from '../config/coinConfig.js';
+import { binanceClient, bybitClient, gateioClient, withRetry } from '../infrastructure/config/axiosClient.js';
+import { Logger } from '../infrastructure/logger/index.js';
+import { coinConfig, COIN_KEYS } from '../infrastructure/config/coinConfig.js';
 import { InsertTick } from './dbService.js';
 
 const log = Logger.with('HistoricalSync');

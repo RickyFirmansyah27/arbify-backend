@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { TrackerController } from '../controllers/trackerController.js';
 import { cacheMiddleware } from '../middleware/cacheMiddleware.js';
 import { optionalAuth } from '../middleware/authMiddleware.js';
-import { config } from '../config/globalConfig.js';
+import { config } from '../infrastructure/config/globalConfig.js';
 
 export const trackerRoute = new Hono();
 

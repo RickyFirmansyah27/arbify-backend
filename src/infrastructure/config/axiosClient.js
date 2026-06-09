@@ -16,7 +16,9 @@ const createHttpClient = (baseURL, timeoutMs, extraHeaders = {}) => {
 };
 
 const cleanEnvVar = (val) => {
-  if (typeof val !== 'string') return '';
+  if (typeof val !== 'string') {
+    return '';
+  }
   return val.trim().replace(/[\r\n]/g, '');
 };
 
@@ -34,9 +36,6 @@ const exchangeRateBaseURL = cleanEnvVar(process.env.EXCHANGERATE_BASE_URL || 'ht
 const rekuBaseURL = cleanEnvVar(process.env.REKU_BASE_URL || 'https://api.reku.id/v2');
 const pintuBaseURL = cleanEnvVar(process.env.PINTU_BASE_URL || 'https://api.pintu.co.id/v2');
 
-
-// ─── HTTP REST Clients ────────────────────────────────────────────────────────
-
 export const binanceClient = createHttpClient(
   binanceBaseURL,
   Number(process.env.BINANCE_TIMEOUT_MS) || 5000
@@ -52,9 +51,6 @@ export const gateioClient = createHttpClient(
   Number(process.env.GATEIO_TIMEOUT_MS) || 5000
 );
 
-// IDR exchange clients need higher timeouts & browser-like headers:
-// - Indonesian exchanges may have Cloudflare/rate limiting on non-browser requests
-// - Round-trip from US/EU servers to Indonesian APIs is often 3-8 seconds
 const IDR_BROWSER_HEADERS = {
   'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
   'Referer': 'https://www.google.com/',
@@ -64,13 +60,13 @@ const IDR_BROWSER_HEADERS = {
 
 export const tokocryptoClient = createHttpClient(
   tokocryptoBaseURL,
-  Number(process.env.TOKOCRYPTO_TIMEOUT_MS) || 8000,  // Increased from 5s
+  Number(process.env.TOKOCRYPTO_TIMEOUT_MS) || 8000,
   IDR_BROWSER_HEADERS
 );
 
 export const indodaxClient = createHttpClient(
   indodaxBaseURL,
-  Number(process.env.INDODAX_TIMEOUT_MS) || 12000,  // Increased from 5s — Cloudflare adds latency
+  Number(process.env.INDODAX_TIMEOUT_MS) || 12000,
   IDR_BROWSER_HEADERS
 );
 
@@ -81,29 +77,16 @@ export const exchangeRateClient = createHttpClient(
 
 export const rekuClient = createHttpClient(
   rekuBaseURL,
-  Number(process.env.REKU_TIMEOUT_MS) || 8000,  // Increased from 5s
+  Number(process.env.REKU_TIMEOUT_MS) || 8000,
   IDR_BROWSER_HEADERS
 );
 
 export const pintuClient = createHttpClient(
   pintuBaseURL,
-  Number(process.env.PINTU_TIMEOUT_MS) || 12000,  // Increased from 5s
+  Number(process.env.PINTU_TIMEOUT_MS) || 12000,
   IDR_BROWSER_HEADERS
 );
 
-
-// ─── Generic Retry Mechanism ──────────────────────────────────────────────────
-
-/**
- * Generic retry wrapper with exponential backoff.
- * @template T
- * @param {() => Promise<T>} executeCall
- * @param {object} [options]
- * @param {number} [options.maxRetries]
- * @param {number} [options.baseDelayMs]
- * @param {(error: any, attempt: number) => void} [options.onRetry]
- * @returns {Promise<T>}
- */
 export const withRetry = async (executeCall, options = {}) => {
   const maxRetries = options.maxRetries || 3;
   const baseDelayMilliseconds = options.baseDelayMs || 1000;
@@ -115,7 +98,7 @@ export const withRetry = async (executeCall, options = {}) => {
     try {
       return await executeCall();
     } catch (error) {
-      const err = /** @type {any} */ (error);
+      const err = error;
       attempt++;
 
       const isExplicitTimeout = err.code === 'ECONNABORTED';
@@ -136,7 +119,6 @@ export const withRetry = async (executeCall, options = {}) => {
         onRetry(err, attempt);
       }
 
-      // Add random jitter of 0-500ms to avoid thundering herd problem
       const delay = baseDelayMilliseconds * attempt + Math.floor(Math.random() * 500);
       await new Promise((resolve) => {
         setTimeout(resolve, delay);

@@ -1,8 +1,8 @@
 import 'dotenv/config';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 import { checkDbHealth, RunMigration } from './dbService.js';
 import { startAllSchedulers, stopAllSchedulers } from './schedulerService.js';
-import { redisPing } from '../config/redis.js';
+import { redisPing } from '../infrastructure/config/redis.js';
 
 const log = Logger.with('StartupService');
 

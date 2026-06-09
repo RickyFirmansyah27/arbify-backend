@@ -5,11 +5,11 @@ import {
   tokocryptoClient,
   indodaxClient,
   withRetry
-} from '../config/axiosClient.js';
-import { coinConfig } from '../config/coinConfig.js';
+} from '../infrastructure/config/axiosClient.js';
+import { coinConfig } from '../infrastructure/config/coinConfig.js';
 import { EXCHANGE_FEE, WITHDRAWAL_FEES_USD } from './scannerService.js';
 import { GetCachedMarketData } from './aggregatorService.js';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 
 const log = Logger.with('SlippageService');
 

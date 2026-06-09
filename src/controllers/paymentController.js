@@ -16,7 +16,7 @@ import {
   MIDTRANS_ENV,
 } from '../service/midtransService.js';
 import { sendUpgradeConfirmationEmail } from '../service/emailService.js';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 
 const log = Logger.with('PaymentController');
 

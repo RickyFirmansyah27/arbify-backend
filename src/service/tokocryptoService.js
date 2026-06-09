@@ -1,6 +1,6 @@
-import { tokocryptoClient, withRetry } from '../config/axiosClient.js';
-import { Logger } from '../helper/logger.js';
-import { coinConfig, COIN_KEYS } from '../config/coinConfig.js';
+import { tokocryptoClient, withRetry } from '../infrastructure/config/axiosClient.js';
+import { Logger } from '../infrastructure/logger/index.js';
+import { coinConfig, COIN_KEYS } from '../infrastructure/config/coinConfig.js';
 
 const log = Logger.with('TokocryptoService');
 

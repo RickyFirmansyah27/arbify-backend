@@ -1,23 +1,3 @@
-/**
- * @fileoverview Shared coin configuration for all exchange services.
- *
- * Single source of truth for exchange symbol mappings.
- * Consumed by: aggregatorService.js, historicalService.js
- *
- * ⚠️ EXCHANGE AVAILABILITY NOTES:
- * - Bybit: SPOT perpetual linear pairs — most USDT-margined coins available
- * - Gate.io: SPOT tickers format = COIN_USDT (verified)
- * - Tokocrypto: USDT pairs (mirrors Binance listing, not all coins)
- * - Indodax: IDR pairs — not all coins listed (e.g. FLOW, EGLD, etc. not available)
- * - Reku: IDR pairs — smaller selection than Indodax
- * - Pintu: IDR pairs — selection limited to major + selected altcoins (NO MATIC/POL)
- *
- * NOTE: MATIC removed — rebranded to POL on most exchanges, symbol inconsistency
- * causes phantom data. Indodax/Pintu list it as MATIC (IDR) but Bybit/Binance use
- * POL. Excluded to avoid fake spreads.
- */
-
-/** @type {Record<string, { binance: string, bybit: string, gateio: string }>} */
 export const coinConfig = {
   btc:   { binance: 'BTCUSDT',   bybit: 'BTCUSDT',   gateio: 'BTC_USDT' },
   eth:   { binance: 'ETHUSDT',   bybit: 'ETHUSDT',   gateio: 'ETH_USDT' },
@@ -71,5 +51,4 @@ export const coinConfig = {
   eos:   { binance: 'EOSUSDT',   bybit: 'EOSUSDT',   gateio: 'EOS_USDT' },
 };
 
-/** All coin short keys (e.g. ['btc', 'eth', ...]) */
 export const COIN_KEYS = Object.keys(coinConfig);

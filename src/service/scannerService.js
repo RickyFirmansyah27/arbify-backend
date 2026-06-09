@@ -1,4 +1,4 @@
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 import { GetCachedMarketData, GetCachedUSDIDR } from './aggregatorService.js';
 import _ from 'lodash';
 

@@ -1,11 +1,11 @@
 import { GetMarketDataFromSources, CheckIntegrationsHealth, GetCachedUSDIDR } from '../service/aggregatorService.js';
 import { QueryLeaderboardRoutes, QueryLeaderboardCoins, GetBestTimeAnalytics } from '../service/dbService.js';
 import { FetchWhaleAlertsLive } from '../service/whaleAlertService.js';
-import { WITHDRAWAL_FEES } from '../config/feeConfig.js';
+import { WITHDRAWAL_FEES } from '../infrastructure/config/feeConfig.js';
 import { GetFundingRates } from '../service/fundingService.js';
 import { GetLatestLiquidations } from '../service/liquidationService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 import { calculateSlippage } from '../service/slippageService.js';
 import orderBy from 'lodash/orderBy.js';
 

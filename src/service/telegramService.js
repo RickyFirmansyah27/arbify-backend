@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 import { GetUserById } from './dbService.js';
 
 const log = Logger.with('TelegramService');

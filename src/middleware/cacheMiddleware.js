@@ -1,4 +1,4 @@
-import { config } from '../config/globalConfig.js';
+import { config } from '../infrastructure/config/globalConfig.js';
 
 const store = new Map();
 

@@ -1,5 +1,5 @@
-import { indodaxClient, withRetry } from '../config/axiosClient.js';
-import { Logger } from '../helper/logger.js';
+import { indodaxClient, withRetry } from '../infrastructure/config/axiosClient.js';
+import { Logger } from '../infrastructure/logger/index.js';
 import _ from 'lodash';
 
 const log = Logger.with('IndodaxService');

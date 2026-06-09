@@ -6,8 +6,8 @@ import {
   pintuClient,
   gateioClient,
   exchangeRateClient
-} from '../../src/config/axiosClient.js';
-import { coinConfig, COIN_KEYS } from '../../src/config/coinConfig.js';
+} from '../../src/infrastructure/config/axiosClient.js';
+import { coinConfig, COIN_KEYS } from '../../src/infrastructure/config/coinConfig.js';
 
 export const setupExchangeMock = () => {
   // Binance client mock

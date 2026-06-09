@@ -1,7 +1,7 @@
 import { SubscribeToTicks, UnsubscribeFromTicks } from '../service/binanceService.js';
 import { FetchWhaleAlertsLive } from '../service/whaleAlertService.js';
-import { Logger } from '../helper/logger.js';
-import { COIN_KEYS } from '../config/coinConfig.js';
+import { Logger } from '../infrastructure/logger/index.js';
+import { COIN_KEYS } from '../infrastructure/config/coinConfig.js';
 import { GetCachedScan, GetOpportunitiesForCoin } from '../service/scannerService.js';
 
 const log = Logger.with('StreamController');

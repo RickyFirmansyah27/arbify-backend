@@ -1,5 +1,5 @@
 import { sign } from 'hono/jwt';
-import { JWT_SECRET } from '../../src/config/authConfig.js';
+import { JWT_SECRET } from '../../src/infrastructure/config/authConfig.js';
 import app from '../../src/index.js';
 
 export const generateTestToken = async (user) => {

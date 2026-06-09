@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 
 const log = Logger.with('FundingService');
 

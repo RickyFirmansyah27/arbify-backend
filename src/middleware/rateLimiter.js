@@ -1,6 +1,6 @@
-import { Logger } from '../helper/logger.js';
-import { getRedis } from '../config/redis.js';
-import { config } from '../config/globalConfig.js';
+import { Logger } from '../infrastructure/logger/index.js';
+import { getRedis } from '../infrastructure/config/redis.js';
+import { config } from '../infrastructure/config/globalConfig.js';
 
 const log = Logger.with('RateLimiter');
 

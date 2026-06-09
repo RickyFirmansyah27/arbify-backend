@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { sign } from 'hono/jwt';
 import { setCookie, deleteCookie } from 'hono/cookie';
-import { JWT_SECRET, HASH_VERSION } from '../config/authConfig.js';
+import { JWT_SECRET, HASH_VERSION } from '../infrastructure/config/authConfig.js';
 import {
   CreateUserWithVerification, GetUserByUsername, GetUserByEmail, UpdateUserRole,
   UpdateUserTelegramChatId, UpdateUserApiKey, LogAffiliateClick,
@@ -10,7 +10,7 @@ import {
 } from '../service/dbService.js';
 import { sendVerificationEmail } from '../service/emailService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 import { BlacklistToken } from '../service/tokenBlacklist.js';
 
 const log = Logger.with('AuthController');

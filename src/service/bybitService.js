@@ -1,7 +1,7 @@
 import WebSocket from 'ws';
-import { Logger } from '../helper/logger.js';
+import { Logger } from '../infrastructure/logger/index.js';
 import { broadcast } from '../utils/websocket.js';
-import { config } from '../config/globalConfig.js';
+import { config } from '../infrastructure/config/globalConfig.js';
 import _ from 'lodash';
 
 const log = Logger.with('BybitWS');

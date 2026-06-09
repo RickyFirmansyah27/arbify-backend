@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { MarketController } from '../controllers/marketController.js';
 import { cacheMiddleware } from '../middleware/cacheMiddleware.js';
 import { optionalAuth } from '../middleware/authMiddleware.js';
-import { config } from '../config/globalConfig.js';
+import { config } from '../infrastructure/config/globalConfig.js';
 
 export const marketRoute = new Hono();
 
