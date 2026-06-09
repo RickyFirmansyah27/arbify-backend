@@ -3,12 +3,24 @@ import { GetCachedScan } from '../service/scannerService.js';
 import { GetCachedMarketData } from '../service/aggregatorService.js';
 import { BaseResponse } from '../helper/baseResponse.js';
 
+// L1 Watchlist Cache per User (TTL 30 seconds) to avoid DB spam on fast frontend polls
+const watchlistCache = new Map();
+const WATCHLIST_CACHE_TTL_MS = 30_000;
+
 export const WatchlistController = {
   getWatchlist: async (c) => {
     try {
       const user = c.get('user');
       if (!user || !user.id) {
         return BaseResponse(c, 'Otorisasi diperlukan.', 'unauthorized');
+      }
+
+      const cacheKey = `user:${user.id}`;
+      const cached = watchlistCache.get(cacheKey);
+      const now = Date.now();
+
+      if (cached && (now - cached.timestamp < WATCHLIST_CACHE_TTL_MS)) {
+        return BaseResponse(c, 'Watchlist retrieved successfully (cached)', 'success', cached.data);
       }
 
       const watchlist = await GetWatchlistByUser(user.id);
@@ -70,6 +82,7 @@ export const WatchlistController = {
         };
       });
 
+      watchlistCache.set(cacheKey, { data: enriched, timestamp: now });
       return BaseResponse(c, 'Watchlist retrieved successfully', 'success', enriched);
     } catch (err) {
       return BaseResponse(c, 'Failed to retrieve watchlist', 'internalServerError');
@@ -122,6 +135,7 @@ export const WatchlistController = {
 
       await AddWatchlistItem(user.id, coin, threshold);
 
+      watchlistCache.delete(`user:${user.id}`);
       return BaseResponse(c, 'Koin berhasil ditambahkan ke watchlist.', 'success');
     } catch (err) {
       return BaseResponse(c, 'Gagal menambahkan koin ke watchlist.', 'internalServerError');
@@ -142,6 +156,7 @@ export const WatchlistController = {
 
       await DeleteWatchlistItem(user.id, coin);
 
+      watchlistCache.delete(`user:${user.id}`);
       return BaseResponse(c, 'Koin berhasil dihapus dari watchlist.', 'success');
     } catch (err) {
       return BaseResponse(c, 'Gagal menghapus koin dari watchlist.', 'internalServerError');
@@ -169,6 +184,7 @@ export const WatchlistController = {
 
       await UpdateWatchlistThreshold(user.id, coin, threshold_score || null);
 
+      watchlistCache.delete(`user:${user.id}`);
       return BaseResponse(c, 'Threshold score berhasil diperbarui.', 'success');
     } catch (err) {
       return BaseResponse(c, 'Gagal memperbarui threshold score.', 'internalServerError');

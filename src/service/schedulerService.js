@@ -142,20 +142,24 @@ export const startAllSchedulers = () => {
     StartSpreadScanner();
   }, 5000); // slight delay so initial price poll can complete first
 
-  // Delayed historical sync (first run after 10s)
+  // Delayed historical sync (first run after 10s) - DISABLED to save Turso writes
+  /*
   globalThis.setTimeout(() => {
     log.info('Starting delayed historical data sync in background...');
     SyncHistoricalData().catch((err) => {
       log.error(`Startup historical sync failed: ${err.message}`);
     });
   }, 10000);
+  */
 
-  // Sync historical data every 1 hour to optimize Turso writes and API rate limits
+  // Sync historical data every 6 hours - DISABLED to save Turso writes
+  /*
   historicalSyncIntervalId = globalThis.setInterval(() => {
     SyncHistoricalData().catch((err) => {
       log.error(`Periodic historical sync failed: ${err.message}`);
     });
-  }, 3600000);
+  }, 21600000);
+  */
 
   // Purge old price_ticks (older than 48 hours) every 1 hour to prevent DB bloat
   ledgerCleanupIntervalId = globalThis.setInterval(() => {
