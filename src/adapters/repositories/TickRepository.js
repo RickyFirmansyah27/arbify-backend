@@ -109,7 +109,7 @@ export class TickRepository {
         const response = await withRetry(
           () => {
             return binanceClient.get('/klines', {
-              params: { symbol: fetchSymbol, interval: '1s', limit },
+              params: { symbol: fetchSymbol, interval: '1m', limit: 10 },
             });
           },
           {
