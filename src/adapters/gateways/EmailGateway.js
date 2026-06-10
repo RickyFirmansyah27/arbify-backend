@@ -85,6 +85,11 @@ const emailWrapper = (content) => `
 
 export class EmailGateway {
   static async sendMail({ to, subject, html }) {
+    if (process.env.NODE_ENV === 'test') {
+      const mockMessageId = `<mock-msg-${Date.now()}@arbify.id>`;
+      log.info(`Email sent to ${to} | Subject: "${subject}" | MessageID: ${mockMessageId} (MOCKED)`);
+      return { success: true, messageId: mockMessageId };
+    }
     try {
       const transporter = getTransporter();
       const info = await transporter.sendMail({ from: FROM, to, subject, html });

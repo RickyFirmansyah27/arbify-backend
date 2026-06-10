@@ -84,7 +84,7 @@ export class TickRepository {
     }
     const ticks = this.realtimeTicksStore.get(sym);
     ticks.push(tick);
-    const cutoff = Date.now() - 7200 * 1000;
+    const cutoff = Date.now() - 3600 * 1000;
     while (ticks.length > 0 && ticks[0].timestamp < cutoff) {
       ticks.shift();
     }
@@ -135,7 +135,7 @@ export class TickRepository {
               combined.push(t);
             }
           }
-          const cutoff = Date.now() - 7200 * 1000;
+          const cutoff = Date.now() - 3600 * 1000;
           const pruned = combined.filter((t) => t.timestamp >= cutoff);
           this.realtimeTicksStore.set(sym, pruned);
           log.info(`Pre-populated ${pruned.length} ticks for ${fetchSymbol} from Binance REST API.`);

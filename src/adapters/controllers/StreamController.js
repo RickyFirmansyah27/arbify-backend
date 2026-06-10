@@ -27,6 +27,16 @@ export const StreamController = {
       new ReadableStream({
         async start(controller) {
           const encode = (data) => new TextEncoder().encode(data);
+          let cleanedUp = false;
+          let tickHandler;
+          let heartbeat;
+
+          const ensureCleanup = () => {
+            if (cleanedUp) { return; }
+            cleanedUp = true;
+            clearInterval(heartbeat);
+            if (tickHandler) { UnsubscribeFromTicks(symbol, tickHandler); }
+          };
 
           controller.enqueue(encode(`data: ${JSON.stringify({ type: 'connected', symbol })}\n\n`));
 
@@ -51,30 +61,28 @@ export const StreamController = {
           }
 
           // 2. Subscribe to live ticks via WebSocket
-          const tickHandler = (tick) => {
+          tickHandler = (tick) => {
             try {
               controller.enqueue(
                 encode(`data: ${JSON.stringify({ type: 'tick', ...tick })}\n\n`)
               );
             } catch {
-              UnsubscribeFromTicks(symbol, tickHandler);
+              ensureCleanup();
             }
           };
 
           SubscribeToTicks(symbol, tickHandler);
-          const heartbeat = setInterval(() => {
+          heartbeat = setInterval(() => {
             try {
               controller.enqueue(encode(`: heartbeat\n\n`));
             } catch {
-              clearInterval(heartbeat);
-              UnsubscribeFromTicks(symbol, tickHandler);
+              ensureCleanup();
             }
           }, 15000);
 
           c.req.raw.signal?.addEventListener('abort', () => {
             log.info(`SSE client disconnected for symbol: ${symbol}`);
-            clearInterval(heartbeat);
-            UnsubscribeFromTicks(symbol, tickHandler);
+            ensureCleanup();
           });
         },
       }),
@@ -107,6 +115,20 @@ export const StreamController = {
           const encode = (data) => new TextEncoder().encode(data);
           const activeTimeouts = new Set();
           const sentAlertIds = new Set();
+          let cleanedUp = false;
+          let onWhaleAlerts;
+          let heartbeat;
+
+          const ensureCleanup = () => {
+            if (cleanedUp) { return; }
+            cleanedUp = true;
+            clearInterval(heartbeat);
+            if (onWhaleAlerts) { appEventBus.off('whale-alerts', onWhaleAlerts); }
+            for (const timeoutId of activeTimeouts) {
+              clearTimeout(timeoutId);
+            }
+            activeTimeouts.clear();
+          };
 
           controller.enqueue(encode(`data: ${JSON.stringify({ type: 'connected', role: effectiveRole })}\n\n`));
 
@@ -138,7 +160,7 @@ export const StreamController = {
                   try {
                     controller.enqueue(encode(`data: ${JSON.stringify({ type: 'alert', alert })}\n\n`));
                     sentAlertIds.add(alert.id);
-                  } catch (_) {}
+                  } catch { void 0; }
                 }, delayMs);
                 activeTimeouts.add(timeoutId);
               }
@@ -176,32 +198,26 @@ export const StreamController = {
           }
 
           // 2. Subscribe to EventBus broadcasts (1 server-side poll/60s instead of per-client)
-          const onWhaleAlerts = (alerts) => {
+          onWhaleAlerts = (alerts) => {
             try {
               processAndStreamAlerts([...alerts].reverse(), false);
             } catch {
-              appEventBus.off('whale-alerts', onWhaleAlerts);
+              ensureCleanup();
             }
           };
           appEventBus.on('whale-alerts', onWhaleAlerts);
 
-          const heartbeat = setInterval(() => {
+          heartbeat = setInterval(() => {
             try {
               controller.enqueue(encode(`: heartbeat\n\n`));
             } catch {
-              clearInterval(heartbeat);
-              appEventBus.off('whale-alerts', onWhaleAlerts);
+              ensureCleanup();
             }
           }, 15000);
 
           c.req.raw.signal?.addEventListener('abort', () => {
             log.info(`SSE client disconnected from Whale Alerts`);
-            clearInterval(heartbeat);
-            appEventBus.off('whale-alerts', onWhaleAlerts);
-            for (const timeoutId of activeTimeouts) {
-              clearTimeout(timeoutId);
-            }
-            activeTimeouts.clear();
+            ensureCleanup();
           });
         },
       }),
@@ -239,6 +255,16 @@ export const StreamController = {
         start(controller) {
           const encode = (data) => new TextEncoder().encode(data);
           let lastSentTimestamp = 0;
+          let cleanedUp = false;
+          let onOpportunities;
+          let heartbeat;
+
+          const ensureCleanup = () => {
+            if (cleanedUp) { return; }
+            cleanedUp = true;
+            clearInterval(heartbeat);
+            if (onOpportunities) { appEventBus.off('opportunities', onOpportunities); }
+          };
 
           const getFilteredFromScan = (scan) => {
             if (!scan) return null;
@@ -263,7 +289,7 @@ export const StreamController = {
           if (initial) lastSentTimestamp = initial.scanTimestamp;
 
           // Subscribe to EventBus broadcast (1 server-side interval/2s instead of per-client)
-          const onOpportunities = (scan) => {
+          onOpportunities = (scan) => {
             try {
               const current = getFilteredFromScan(scan);
               if (current && current.scanTimestamp !== lastSentTimestamp) {
@@ -273,24 +299,22 @@ export const StreamController = {
                 lastSentTimestamp = current.scanTimestamp;
               }
             } catch {
-              appEventBus.off('opportunities', onOpportunities);
+              ensureCleanup();
             }
           };
           appEventBus.on('opportunities', onOpportunities);
 
-          const heartbeat = setInterval(() => {
+          heartbeat = setInterval(() => {
             try {
               controller.enqueue(encode(`: heartbeat\n\n`));
             } catch {
-              clearInterval(heartbeat);
-              appEventBus.off('opportunities', onOpportunities);
+              ensureCleanup();
             }
           }, 15000);
 
           c.req.raw.signal?.addEventListener('abort', () => {
             log.info(`SSE client disconnected from Opportunities`);
-            clearInterval(heartbeat);
-            appEventBus.off('opportunities', onOpportunities);
+            ensureCleanup();
           });
         },
       }),

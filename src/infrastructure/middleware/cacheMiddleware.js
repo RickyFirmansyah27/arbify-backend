@@ -2,14 +2,14 @@ import { config } from '../config/globalConfig.js';
 
 const store = new Map();
 
-const cleanupInterval = globalThis.setInterval(() => {
+const cleanupInterval = process.env.NODE_ENV !== 'test' ? globalThis.setInterval(() => {
   const now = Date.now();
   for (const [key, value] of store.entries()) {
     if (now - value.time >= value.ttl) {
       store.delete(key);
     }
   }
-}, 60000);
+}, 60000) : null;
 
 if (cleanupInterval && typeof cleanupInterval.unref === 'function') {
   cleanupInterval.unref();

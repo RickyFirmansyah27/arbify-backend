@@ -19,23 +19,47 @@ let isReconnecting = false;
 let reconnectTimer = null;
 let reconnectAttempts = 0;
 let pingInterval = null;
+let lastMessageTimestamp = Date.now();
+let watchDogInterval = null;
 
 const PING_INTERVAL_MS = 20000;
+const WATCHDOG_INTERVAL_MS = 10000;
+const MAX_SILENT_MS = 30000;
 
 const startHeartbeat = () => {
   stopHeartbeat();
+  lastMessageTimestamp = Date.now();
+
   pingInterval = setInterval(() => {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({ op: 'ping' }));
     }
   }, PING_INTERVAL_MS);
-  log.info('Bybit heartbeat started (ping every 20s).');
+
+  watchDogInterval = setInterval(() => {
+    const silentDuration = Date.now() - lastMessageTimestamp;
+    if (silentDuration > MAX_SILENT_MS) {
+      log.warn(`No messages received for ${silentDuration}ms (threshold: ${MAX_SILENT_MS}ms). Reconnecting Bybit...`);
+      stopHeartbeat();
+      if (ws) {
+        ws.terminate();
+        ws = null;
+      }
+      ScheduleReconnect();
+    }
+  }, WATCHDOG_INTERVAL_MS);
+
+  log.info('Bybit heartbeat & watchdog started.');
 };
 
 const stopHeartbeat = () => {
   if (pingInterval) {
     clearInterval(pingInterval);
     pingInterval = null;
+  }
+  if (watchDogInterval) {
+    clearInterval(watchDogInterval);
+    watchDogInterval = null;
   }
 };
 
@@ -81,6 +105,7 @@ export const InitBybitWebSocket = () => {
 
   ws.on('message', (message) => {
     try {
+      lastMessageTimestamp = Date.now();
       const payload = JSON.parse(message.toString());
 
       if (payload.op === 'pong' || payload.ret_msg === 'pong') {

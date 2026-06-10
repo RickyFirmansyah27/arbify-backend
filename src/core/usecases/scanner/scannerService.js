@@ -396,6 +396,8 @@ export const StartSpreadScanner = () => {
     }
   };
 
-  runScan();
-  setInterval(runScan, 5000);
+  if (process.env.NODE_ENV !== 'test') {
+    runScan();
+    setInterval(runScan, 5000);
+  }
 };

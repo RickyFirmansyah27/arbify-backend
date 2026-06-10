@@ -1,5 +1,6 @@
 import {
   binanceClient,
+  bybitClient,
   tokocryptoClient,
   indodaxClient,
   rekuClient,
@@ -32,6 +33,32 @@ export const setupExchangeMock = () => {
             "30000.0",          // Taker buy quote asset volume
             "0"                 // Ignore
           ];
+        });
+        return { data, status: 200, statusText: 'OK', headers: {}, config: cfg };
+      }
+      if (cfg.url.includes('/ticker/bookTicker')) {
+        const data = COIN_KEYS.map(coin => {
+          const binanceSymbol = coinConfig[coin].binance;
+          const price = coin === 'btc' ? 60000 : 3000;
+          return {
+            symbol: binanceSymbol,
+            bidPrice: String(price - 2),
+            askPrice: String(price + 2),
+            bidQty: "1.0",
+            askQty: "1.0"
+          };
+        });
+        return { data, status: 200, statusText: 'OK', headers: {}, config: cfg };
+      }
+      if (cfg.url.includes('/ticker/24hr')) {
+        const data = COIN_KEYS.map(coin => {
+          const binanceSymbol = coinConfig[coin].binance;
+          const price = coin === 'btc' ? 60000 : 3000;
+          return {
+            symbol: binanceSymbol,
+            priceChangePercent: "1.5",
+            quoteVolume: "200000"
+          };
         });
         return { data, status: 200, statusText: 'OK', headers: {}, config: cfg };
       }
@@ -154,6 +181,29 @@ export const setupExchangeMock = () => {
           }
         };
         return { data, status: 200, statusText: 'OK', headers: {}, config: cfg };
+      }
+      return { data: {}, status: 404, statusText: 'Not Found', headers: {}, config: cfg };
+    };
+    return config;
+  });
+
+  // Bybit client mock
+  bybitClient.interceptors.request.use((config) => {
+    config.adapter = async (cfg) => {
+      if (cfg.url.includes('/market/tickers')) {
+        const list = COIN_KEYS.map(coin => {
+          const bybitSymbol = coinConfig[coin].bybit;
+          const price = coin === 'btc' ? 60000 : 3000;
+          return {
+            symbol: bybitSymbol,
+            lastPrice: String(price),
+            prevPrice24h: String(price - 10),
+            bid1Price: String(price - 2),
+            ask1Price: String(price + 2),
+            volume24h: "100"
+          };
+        });
+        return { data: { result: { list } }, status: 200, statusText: 'OK', headers: {}, config: cfg };
       }
       return { data: {}, status: 404, statusText: 'Not Found', headers: {}, config: cfg };
     };

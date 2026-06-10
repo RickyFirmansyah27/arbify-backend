@@ -23,7 +23,7 @@ export const gmailOnly = async (c, next) => {
     }
 
     await next();
-  } catch (err) {
+  } catch {
     return c.json({ success: false, message: 'Gagal memproses validasi email.' }, 500);
   }
 };

@@ -6,14 +6,14 @@ const inMemoryBlacklist = new Set();
 const inMemoryValidTokens = new Map(); // token -> cacheExpiryTimestamp
 
 // Periodic cleanup of valid tokens cache to prevent memory leaks
-const cleanupInterval = globalThis.setInterval(() => {
+const cleanupInterval = process.env.NODE_ENV !== 'test' ? globalThis.setInterval(() => {
   const now = Date.now();
   for (const [token, expiry] of inMemoryValidTokens.entries()) {
     if (expiry <= now) {
       inMemoryValidTokens.delete(token);
     }
   }
-}, 120 * 1000);
+}, 120 * 1000) : null;
 
 if (cleanupInterval && typeof cleanupInterval.unref === 'function') {
   cleanupInterval.unref();

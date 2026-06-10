@@ -9,7 +9,7 @@ const inMemoryStores = {
   auth: new Map(),
 };
 
-const cleanupInterval = globalThis.setInterval(() => {
+const cleanupInterval = process.env.NODE_ENV !== 'test' ? globalThis.setInterval(() => {
   const now = Date.now();
   const generalWindow = config.rateLimit.general.windowMs;
   const authWindow = config.rateLimit.auth.windowMs;
@@ -25,7 +25,7 @@ const cleanupInterval = globalThis.setInterval(() => {
       store.set(ip, valid);
     }
   }
-}, Math.min(config.rateLimit.general.windowMs, config.rateLimit.auth.windowMs));
+}, Math.min(config.rateLimit.general.windowMs, config.rateLimit.auth.windowMs)) : null;
 if (cleanupInterval && typeof cleanupInterval.unref === 'function') {
   cleanupInterval.unref();
 }
