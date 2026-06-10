@@ -11,7 +11,7 @@ import { appEventBus } from '../events/AppEventBus.js';
 
 const log = Logger.with('SchedulerService');
 
-const SNAPSHOT_INTERVAL_MS = 2 * 60 * 1000;
+const SNAPSHOT_INTERVAL_MS = 10 * 60 * 1000;
 
 const SNAPSHOT_COINS = new Set([
   'btcusdt', 'ethusdt', 'solusdt', 'xrpusdt', 'adausdt',

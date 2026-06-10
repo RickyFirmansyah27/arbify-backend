@@ -32,6 +32,20 @@ if (cleanupInterval && typeof cleanupInterval.unref === 'function') {
 
 const redisKey = (prefix, ip) => `ratelimit:${prefix}:${ip}`;
 
+// Lua script — atomic rate limiter, 1 Redis command vs 4 with multi()
+const RATE_LIMIT_LUA = `
+local key = KEYS[1]
+local now = tonumber(ARGV[1])
+local windowMs = tonumber(ARGV[2])
+local maxRequests = tonumber(ARGV[3])
+local minScore = now - windowMs
+redis.call('ZREMRANGEBYSCORE', key, 0, minScore)
+redis.call('ZADD', key, now, now)
+local count = redis.call('ZCARD', key)
+redis.call('EXPIRE', key, math.ceil(windowMs / 1000))
+return count
+`;
+
 const checkInMemory = (store, ip, maxRequests, windowMs) => {
   const now = Date.now();
   let timestamps = store.get(ip) || [];
@@ -54,18 +68,13 @@ const checkRedis = async (prefix, ip, maxRequests, windowMs) => {
 
   const key = redisKey(prefix, ip);
   const now = Date.now();
-  const windowSec = Math.ceil(windowMs / 1000);
-  const minScore = now - windowMs;
 
   try {
-    const multi = r.multi();
-    multi.zremrangebyscore(key, 0, minScore);
-    multi.zadd(key, { score: now, member: String(now) });
-    multi.zcard(key);
-    multi.expire(key, windowSec);
-    const results = await multi.exec();
-
-    const count = results[2] || 0;
+    const count = await r.eval(
+      RATE_LIMIT_LUA,
+      [key],
+      [String(now), String(windowMs), String(maxRequests)]
+    );
     if (typeof count === 'number' && count > maxRequests) {
       return false;
     }

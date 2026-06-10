@@ -84,8 +84,9 @@ export class TickRepository {
     }
     const ticks = this.realtimeTicksStore.get(sym);
     ticks.push(tick);
-    const cutoff = Date.now() - 3600 * 1000;
-    while (ticks.length > 0 && ticks[0].timestamp < cutoff) {
+    
+    // Prevent memory leaks / OOM by keeping max 300 ticks in-memory (RAM 512MB limit)
+    if (ticks.length > 300) {
       ticks.shift();
     }
     return { rowsAffected: 1 };
@@ -135,8 +136,8 @@ export class TickRepository {
               combined.push(t);
             }
           }
-          const cutoff = Date.now() - 3600 * 1000;
-          const pruned = combined.filter((t) => t.timestamp >= cutoff);
+          // Max 300 items to fit in 512MB RAM VM
+          const pruned = combined.slice(-300);
           this.realtimeTicksStore.set(sym, pruned);
           log.info(`Pre-populated ${pruned.length} ticks for ${fetchSymbol} from Binance REST API.`);
         } else {
