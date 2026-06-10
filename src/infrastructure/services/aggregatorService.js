@@ -89,6 +89,8 @@ export const GetMarketDataFromSources = async () => {
       const withTimeout = (source, fn) =>
         withGlobalTimeout(source, () => withCircuitBreaker(source, fn), EXCHANGE_TIMEOUT_MS);
 
+      const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
       const [
         binanceBatch,
         bybitBatch,
@@ -99,12 +101,12 @@ export const GetMarketDataFromSources = async () => {
         pintuBatch
       ] = await Promise.all([
         withTimeout('binance', () => CexExchangeGateway.fetchBinanceBatch()),
-        withTimeout('bybit', () => CexExchangeGateway.fetchBybitBatch()),
-        withTimeout('gateio', () => CexExchangeGateway.fetchGateioBatch()),
-        withTimeout('tokocrypto', () => CexExchangeGateway.fetchTokocryptoBatch()),
-        withTimeout('indodax', () => CexExchangeGateway.fetchIndodaxBatch()),
-        withTimeout('reku', () => CexExchangeGateway.fetchRekuBatch()),
-        withTimeout('pintu', () => CexExchangeGateway.fetchPintuBatch())
+        delay(100).then(() => withTimeout('bybit', () => CexExchangeGateway.fetchBybitBatch())),
+        delay(200).then(() => withTimeout('gateio', () => CexExchangeGateway.fetchGateioBatch())),
+        delay(300).then(() => withTimeout('tokocrypto', () => CexExchangeGateway.fetchTokocryptoBatch())),
+        delay(400).then(() => withTimeout('indodax', () => CexExchangeGateway.fetchIndodaxBatch())),
+        delay(500).then(() => withTimeout('reku', () => CexExchangeGateway.fetchRekuBatch())),
+        delay(600).then(() => withTimeout('pintu', () => CexExchangeGateway.fetchPintuBatch()))
       ]);
 
       const usdIdrRate = await CexExchangeGateway.fetchUsdIdr();
