@@ -7,6 +7,7 @@ import { TelegramGateway } from '../../adapters/gateways/TelegramGateway.js';
 import { InitLiquidationWebSocket, CloseLiquidationWebSocket } from '../../adapters/gateways/LiquidationGateway.js';
 import { EmailGateway } from '../../adapters/gateways/EmailGateway.js';
 import { Logger } from '../logger/index.js';
+import { appEventBus } from '../events/AppEventBus.js';
 
 const log = Logger.with('SchedulerService');
 
@@ -124,6 +125,9 @@ export const startAllSchedulers = () => {
     StartSpreadScanner();
   }, 5000);
 
+  appEventBus.startOpportunitiesBroadcast();
+  appEventBus.startWhaleAlertsBroadcast();
+
   ledgerCleanupIntervalId = globalThis.setInterval(() => {
     DeleteOlderTicks().catch((err) => {
       log.error(`Periodic ledger ticks cleanup failed: ${err.message}`);
@@ -148,6 +152,8 @@ export const stopAllSchedulers = async (signal) => {
   if (snapshotIntervalId) {
     globalThis.clearInterval(snapshotIntervalId);
   }
+
+  appEventBus.destroy();
 
   CloseBinanceWebSocket();
   CloseBybitWebSocket();

@@ -4,6 +4,7 @@ import { Logger } from '../../infrastructure/logger/index.js';
 import { COIN_KEYS } from '../../infrastructure/config/coinConfig.js';
 import { GetCachedScan, GetOpportunitiesForCoin } from '../../core/usecases/scanner/scannerService.js';
 import { QueryHistoryTicks } from '../../infrastructure/database/dbService.js';
+import { appEventBus } from '../../infrastructure/events/AppEventBus.js';
 
 const log = Logger.with('StreamController');
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || '*';
@@ -29,10 +30,12 @@ export const StreamController = {
 
           controller.enqueue(encode(`data: ${JSON.stringify({ type: 'connected', symbol })}\n\n`));
 
-          // 1. Populate with last 5 minutes of historical ticks
+          // 1. Populate with last 60 minutes of historical ticks (sampled for efficiency)
           try {
-            const history = await QueryHistoryTicks(symbol, 300);
-            for (const tick of history) {
+            const history = await QueryHistoryTicks(symbol, 3600);
+            const sampleRate = Math.max(1, Math.floor(history.length / 720));
+            for (let i = 0; i < history.length; i += sampleRate) {
+              const tick = history[i];
               controller.enqueue(
                 encode(`data: ${JSON.stringify({
                   type: 'tick',
@@ -105,21 +108,15 @@ export const StreamController = {
           const activeTimeouts = new Set();
           const sentAlertIds = new Set();
 
-          // Send initial connection confirmation
           controller.enqueue(encode(`data: ${JSON.stringify({ type: 'connected', role: effectiveRole })}\n\n`));
 
-          // Helper to process and stream alerts
           const processAndStreamAlerts = (alerts, isInitial = false) => {
             const nowSeconds = Math.floor(Date.now() / 1000);
             const tenMinutesInSeconds = 10 * 60;
 
             alerts.forEach((alert) => {
-              // Avoid sending duplicates
-              if (sentAlertIds.has(alert.id)) {
-                return;
-              }
+              if (sentAlertIds.has(alert.id)) return;
 
-              // Premium tiers: send immediately and exit
               if (effectiveRole !== 'FREE') {
                 controller.enqueue(encode(`data: ${JSON.stringify({ type: isInitial ? 'initial_item' : 'alert', alert })}\n\n`));
                 sentAlertIds.add(alert.id);
@@ -128,40 +125,38 @@ export const StreamController = {
 
               const timeDiff = nowSeconds - alert.timestamp;
 
-              // FREE tier, already older than 10 minutes: send immediately
               if (timeDiff >= tenMinutesInSeconds) {
                 controller.enqueue(encode(`data: ${JSON.stringify({ type: isInitial ? 'initial_item' : 'alert', alert })}\n\n`));
                 sentAlertIds.add(alert.id);
                 return;
               }
 
-              // FREE tier, real-time alert (not initial): schedule it
               if (!isInitial) {
                 const delayMs = (tenMinutesInSeconds - timeDiff) * 1000;
-                
                 const timeoutId = setTimeout(() => {
                   activeTimeouts.delete(timeoutId);
                   try {
                     controller.enqueue(encode(`data: ${JSON.stringify({ type: 'alert', alert })}\n\n`));
                     sentAlertIds.add(alert.id);
-                  } catch (_) {
-                    // Connection closed
-                  }
+                  } catch (_) {}
                 }, delayMs);
-
                 activeTimeouts.add(timeoutId);
               }
             });
           };
 
-          // 1. Fetch initial alerts live on connection
+          // 1. Initial data — use cached from EventBus if fresh, else fetch once
           try {
-            const initialAlerts = await FetchWhaleAlertsLive();
-            
-            // Gather all immediately deliverable alerts
+            const lastPoll = appEventBus.getLastWhaleAlertPoll();
+            const now = Date.now();
+            const cached = appEventBus.getCachedWhaleAlerts();
+            const initialAlerts = (cached.length > 0 && (now - lastPoll) < 65000)
+              ? cached
+              : await FetchWhaleAlertsLive();
+
             const initialDeliverables = [];
             const nowSeconds = Math.floor(Date.now() / 1000);
-            
+
             initialAlerts.forEach((alert) => {
               if (effectiveRole !== 'FREE') {
                 initialDeliverables.push(alert);
@@ -173,40 +168,36 @@ export const StreamController = {
                 sentAlertIds.add(alert.id);
               }
             });
-            
+
             controller.enqueue(encode(`data: ${JSON.stringify({ type: 'initial', alerts: initialDeliverables })}\n\n`));
           } catch (fetchErr) {
             log.error(`Failed to fetch initial whale alerts live for SSE stream: ${fetchErr.message}`);
             controller.enqueue(encode(`data: ${JSON.stringify({ type: 'initial', alerts: [] })}\n\n`));
           }
 
-          // 2. Poll the API every 60 seconds as long as client is connected
-          const pollInterval = setInterval(async () => {
+          // 2. Subscribe to EventBus broadcasts (1 server-side poll/60s instead of per-client)
+          const onWhaleAlerts = (alerts) => {
             try {
-              log.debug('Polling live whale alerts for connected SSE client...');
-              const currentAlerts = await FetchWhaleAlertsLive();
-              // Process alerts (reversing so oldest are processed first for proper scheduling order)
-              processAndStreamAlerts([...currentAlerts].reverse(), false);
-            } catch (err) {
-              log.debug(`SSE live poll error: ${err.message}`);
+              processAndStreamAlerts([...alerts].reverse(), false);
+            } catch {
+              appEventBus.off('whale-alerts', onWhaleAlerts);
             }
-          }, 60000);
+          };
+          appEventBus.on('whale-alerts', onWhaleAlerts);
 
-          // Heartbeat to keep connection alive
           const heartbeat = setInterval(() => {
             try {
               controller.enqueue(encode(`: heartbeat\n\n`));
             } catch {
               clearInterval(heartbeat);
-              clearInterval(pollInterval);
+              appEventBus.off('whale-alerts', onWhaleAlerts);
             }
           }, 15000);
 
           c.req.raw.signal?.addEventListener('abort', () => {
             log.info(`SSE client disconnected from Whale Alerts`);
-            clearInterval(pollInterval);
             clearInterval(heartbeat);
-            // Cancel all pending delayed timeouts for this client
+            appEventBus.off('whale-alerts', onWhaleAlerts);
             for (const timeoutId of activeTimeouts) {
               clearTimeout(timeoutId);
             }
@@ -249,29 +240,15 @@ export const StreamController = {
           const encode = (data) => new TextEncoder().encode(data);
           let lastSentTimestamp = 0;
 
-          // Helper to fetch and filter opportunities
-          const getFilteredOpportunities = () => {
-            const scan = GetCachedScan();
-            if (!scan) {
-              return null;
-            }
-
-            let opportunities = scan.topOpportunities;
-
-            if (coin) {
-              opportunities = GetOpportunitiesForCoin(coin);
-            }
-
-            // FREE tier restriction: Only return 3 specific coins (BTC, ETH, BNB)
+          const getFilteredFromScan = (scan) => {
+            if (!scan) return null;
+            let opportunities = coin ? GetOpportunitiesForCoin(coin) : scan.topOpportunities;
             if (effectiveRole === 'FREE') {
               opportunities = opportunities.filter((op) => FREE_COINS.has(op.coin.toLowerCase()));
             }
-
-            // Local-only filter
             if (localOnly) {
               opportunities = opportunities.filter((op) => op.isLocalRoute);
             }
-
             return {
               scanTimestamp: scan.scanTimestamp,
               opportunities: opportunities.slice(0, maxLimit)
@@ -279,23 +256,16 @@ export const StreamController = {
           };
 
           // Send initial payload immediately
-          const initial = getFilteredOpportunities();
-          if (!initial) {
-            controller.enqueue(
-              encode(`data: ${JSON.stringify({ type: 'opportunities', opportunities: [], scanTimestamp: Date.now() })}\n\n`)
-            );
-          }
-          if (initial) {
-            controller.enqueue(
-              encode(`data: ${JSON.stringify({ type: 'opportunities', ...initial })}\n\n`)
-            );
-            lastSentTimestamp = initial.scanTimestamp;
-          }
+          const initial = getFilteredFromScan(GetCachedScan());
+          controller.enqueue(
+            encode(`data: ${JSON.stringify({ type: 'opportunities', ...(initial || { opportunities: [], scanTimestamp: Date.now() }) })}\n\n`)
+          );
+          if (initial) lastSentTimestamp = initial.scanTimestamp;
 
-          // Poll scannerCache in-memory every 2 seconds
-          const pollInterval = setInterval(() => {
+          // Subscribe to EventBus broadcast (1 server-side interval/2s instead of per-client)
+          const onOpportunities = (scan) => {
             try {
-              const current = getFilteredOpportunities();
+              const current = getFilteredFromScan(scan);
               if (current && current.scanTimestamp !== lastSentTimestamp) {
                 controller.enqueue(
                   encode(`data: ${JSON.stringify({ type: 'opportunities', ...current })}\n\n`)
@@ -303,24 +273,24 @@ export const StreamController = {
                 lastSentTimestamp = current.scanTimestamp;
               }
             } catch {
-              clearInterval(pollInterval);
+              appEventBus.off('opportunities', onOpportunities);
             }
-          }, 2000);
+          };
+          appEventBus.on('opportunities', onOpportunities);
 
-          // Heartbeat to keep connection alive
           const heartbeat = setInterval(() => {
             try {
               controller.enqueue(encode(`: heartbeat\n\n`));
             } catch {
               clearInterval(heartbeat);
-              clearInterval(pollInterval);
+              appEventBus.off('opportunities', onOpportunities);
             }
           }, 15000);
 
           c.req.raw.signal?.addEventListener('abort', () => {
             log.info(`SSE client disconnected from Opportunities`);
-            clearInterval(pollInterval);
             clearInterval(heartbeat);
+            appEventBus.off('opportunities', onOpportunities);
           });
         },
       }),

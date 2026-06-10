@@ -5,8 +5,23 @@ import _ from 'lodash';
 
 const log = Logger.with('Aggregator');
 
+const EXCHANGE_TIMEOUT_MS = 8000;
+
 export const GetCachedUSDIDR = () => {
   return CexExchangeGateway.getCachedUsdIdr();
+};
+
+const withGlobalTimeout = async (source, fetchFn, timeoutMs) => {
+  const result = await Promise.race([
+    fetchFn(),
+    new Promise((resolve) => {
+      setTimeout(() => {
+        log.warn(`Exchange ${source} global timeout after ${timeoutMs}ms, returning empty`);
+        resolve({});
+      }, timeoutMs);
+    })
+  ]);
+  return result;
 };
 
 let latestMarketData = null;
@@ -71,6 +86,9 @@ export const GetMarketDataFromSources = async () => {
     try {
       const coins = COIN_KEYS;
 
+      const withTimeout = (source, fn) =>
+        withGlobalTimeout(source, () => withCircuitBreaker(source, fn), EXCHANGE_TIMEOUT_MS);
+
       const [
         binanceBatch,
         bybitBatch,
@@ -80,13 +98,13 @@ export const GetMarketDataFromSources = async () => {
         rekuBatch,
         pintuBatch
       ] = await Promise.all([
-        withCircuitBreaker('binance', () => CexExchangeGateway.fetchBinanceBatch()),
-        withCircuitBreaker('bybit', () => CexExchangeGateway.fetchBybitBatch()),
-        withCircuitBreaker('gateio', () => CexExchangeGateway.fetchGateioBatch()),
-        withCircuitBreaker('tokocrypto', () => CexExchangeGateway.fetchTokocryptoBatch()),
-        withCircuitBreaker('indodax', () => CexExchangeGateway.fetchIndodaxBatch()),
-        withCircuitBreaker('reku', () => CexExchangeGateway.fetchRekuBatch()),
-        withCircuitBreaker('pintu', () => CexExchangeGateway.fetchPintuBatch())
+        withTimeout('binance', () => CexExchangeGateway.fetchBinanceBatch()),
+        withTimeout('bybit', () => CexExchangeGateway.fetchBybitBatch()),
+        withTimeout('gateio', () => CexExchangeGateway.fetchGateioBatch()),
+        withTimeout('tokocrypto', () => CexExchangeGateway.fetchTokocryptoBatch()),
+        withTimeout('indodax', () => CexExchangeGateway.fetchIndodaxBatch()),
+        withTimeout('reku', () => CexExchangeGateway.fetchRekuBatch()),
+        withTimeout('pintu', () => CexExchangeGateway.fetchPintuBatch())
       ]);
 
       const usdIdrRate = await CexExchangeGateway.fetchUsdIdr();

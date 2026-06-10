@@ -13,7 +13,7 @@ export class TickRepository {
   constructor(client) {
     this.client = client;
     this.realtimeTicksStore = new Map();
-    this.prepopulatedSymbols = new Set();
+    this.prepopulatePromises = new Map(); // Promise cache to prevent concurrent fetch race conditions
   }
 
   async insert(tick) {
@@ -94,54 +94,62 @@ export class TickRepository {
   async ensurePrepopulated(symbol) {
     const sym = symbol.toLowerCase();
     const existingTicks = this.realtimeTicksStore.get(sym) || [];
-    if (existingTicks.length >= 10 || this.prepopulatedSymbols.has(sym)) {
+    if (existingTicks.length >= 10) {
       return;
     }
-    this.prepopulatedSymbols.add(sym);
-    try {
-      const fetchSymbol = sym.toUpperCase();
-      const limit = 600;
-      const response = await withRetry(
-        () => {
-          return binanceClient.get('/klines', {
-            params: { symbol: fetchSymbol, interval: '1s', limit },
-          });
-        },
-        {
-          maxRetries: 3,
-          baseDelayMs: 1000,
-          onRetry: (error) => {
-            log.debug(`Binance klines pre-population retrying for ${fetchSymbol} | ${error.message}`);
-          },
-        },
-      );
-      const klines = response.data;
-      if (Array.isArray(klines)) {
-        const mapped = klines.map((k) => ({
-          timestamp: Number(k[0]),
-          symbol: sym,
-          price: parseFloat(k[4]),
-          receivedAt: new Date(k[0]).toISOString(),
-        }));
-        const currentTicks = this.realtimeTicksStore.get(sym) || [];
-        const combined = [...mapped];
-        const maxKlineTime = mapped.length > 0 ? mapped[mapped.length - 1].timestamp : 0;
-        for (const t of currentTicks) {
-          if (t.timestamp > maxKlineTime) {
-            combined.push(t);
-          }
-        }
-        const cutoff = Date.now() - 7200 * 1000;
-        const pruned = combined.filter((t) => t.timestamp >= cutoff);
-        this.realtimeTicksStore.set(sym, pruned);
-        log.info(`Pre-populated ${pruned.length} ticks for ${fetchSymbol} from Binance REST API.`);
-      } else {
-        log.warn(`Invalid response format from Binance klines for ${fetchSymbol}`);
-      }
-    } catch (err) {
-      this.prepopulatedSymbols.delete(sym);
-      log.error(`Failed to pre-populate ticks for ${sym} from Binance API: ${err.message}`);
+    if (this.prepopulatePromises.has(sym)) {
+      return this.prepopulatePromises.get(sym);
     }
+
+    const promise = (async () => {
+      try {
+        const fetchSymbol = sym.toUpperCase();
+        const limit = 600;
+        const response = await withRetry(
+          () => {
+            return binanceClient.get('/klines', {
+              params: { symbol: fetchSymbol, interval: '1s', limit },
+            });
+          },
+          {
+            maxRetries: 3,
+            baseDelayMs: 1000,
+            onRetry: (error) => {
+              log.debug(`Binance klines pre-population retrying for ${fetchSymbol} | ${error.message}`);
+            },
+          },
+        );
+        const klines = response.data;
+        if (Array.isArray(klines)) {
+          const mapped = klines.map((k) => ({
+            timestamp: Number(k[0]),
+            symbol: sym,
+            price: parseFloat(k[4]),
+            receivedAt: new Date(k[0]).toISOString(),
+          }));
+          const currentTicks = this.realtimeTicksStore.get(sym) || [];
+          const combined = [...mapped];
+          const maxKlineTime = mapped.length > 0 ? mapped[mapped.length - 1].timestamp : 0;
+          for (const t of currentTicks) {
+            if (t.timestamp > maxKlineTime) {
+              combined.push(t);
+            }
+          }
+          const cutoff = Date.now() - 7200 * 1000;
+          const pruned = combined.filter((t) => t.timestamp >= cutoff);
+          this.realtimeTicksStore.set(sym, pruned);
+          log.info(`Pre-populated ${pruned.length} ticks for ${fetchSymbol} from Binance REST API.`);
+        } else {
+          log.warn(`Invalid response format from Binance klines for ${fetchSymbol}`);
+        }
+      } catch (err) {
+        log.error(`Failed to pre-populate ticks for ${sym} from Binance API: ${err.message}`);
+        this.prepopulatePromises.delete(sym); // delete on failure to retry next time
+      }
+    })();
+
+    this.prepopulatePromises.set(sym, promise);
+    return promise;
   }
 
   async queryHistory(symbol, durationSeconds = 86400) {
@@ -284,7 +292,7 @@ export class TickRepository {
 
   clearRealtimeStore() {
     this.realtimeTicksStore.clear();
-    this.prepopulatedSymbols.clear();
+    this.prepopulatePromises.clear();
   }
 
   async checkHealth() {
