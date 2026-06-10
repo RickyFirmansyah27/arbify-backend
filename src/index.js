@@ -56,15 +56,18 @@ app.notFound((c) => {
 });
 
 if (process.env.NODE_ENV !== 'test') {
-  await initializeApp();
-
-  // Start the HTTP server
+  // Jalankan server HTTP terlebih dahulu agar Fly.io proxy langsung terhubung (mencegah warning port block)
   serve({
     fetch: app.fetch,
     port: Number(PORT),
     hostname: '0.0.0.0',
   }, (info) => {
     log.info(`Server is running on http://localhost:${info.port}`);
+  });
+
+  // Jalankan inisialisasi database dan scheduler secara asinkronus (non-blocking)
+  initializeApp().catch((err) => {
+    log.error(`Initialization failed: ${err.message}`);
   });
 }
 
