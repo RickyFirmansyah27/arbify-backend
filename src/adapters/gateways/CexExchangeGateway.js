@@ -6,7 +6,6 @@ import { FetchTokocryptoBatch } from './Cex/TokocryptoGateway.js';
 import { FetchIndodaxBatch } from './Cex/IndodaxGateway.js';
 import { FetchRekuBatch } from './Cex/RekuGateway.js';
 import { FetchPintuBatch } from './Cex/PintuGateway.js';
-import _ from 'lodash';
 
 const log = Logger.with('CexExchangeGateway');
 
@@ -81,14 +80,15 @@ export class CexExchangeGateway {
       const bookList  = Array.isArray(bookRes.data)  ? bookRes.data  : [];
       const statsList = Array.isArray(statsRes.data) ? statsRes.data : [];
 
-      const statsMap = {};
-      statsList.forEach(t => { statsMap[t.symbol] = t; });
+      // O(1) Map lookup instead of O(n) _.find() per coin
+      const bookMap  = new Map(bookList.map((t) => [t.symbol, t]));
+      const statsMap = new Map(statsList.map((t) => [t.symbol, t]));
 
       const out = {};
       COIN_KEYS.forEach(coin => {
         const binanceSymbol = coinConfig[coin].binance;
-        const book  = _.find(bookList, { symbol: binanceSymbol });
-        const stats = statsMap[binanceSymbol];
+        const book  = bookMap.get(binanceSymbol);
+        const stats = statsMap.get(binanceSymbol);
 
         if (book && book.bidPrice && book.askPrice) {
           const bid  = parseFloat(book.bidPrice);
@@ -135,10 +135,13 @@ export class CexExchangeGateway {
         return {};
       }
 
+      // O(1) Map lookup instead of O(n) _.find() per coin
+      const tickerMap = new Map(list.map((t) => [t.symbol, t]));
+
       const out = {};
       COIN_KEYS.forEach((coin) => {
         const bybitSymbol = coinConfig[coin].bybit;
-        const ticker = _.find(list, { symbol: bybitSymbol });
+        const ticker = tickerMap.get(bybitSymbol);
         if (ticker?.lastPrice) {
           const last = parseFloat(ticker.lastPrice);
           const prev = parseFloat(ticker.prevPrice24h);

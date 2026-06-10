@@ -32,6 +32,14 @@ kill_timeout = '10s'
     hard_limit = 50
     soft_limit = 30
 
+[[checks]]
+  name     = 'health'
+  type     = 'http'
+  port     = 8080
+  path     = '/api/health'
+  interval = '30s'
+  timeout  = '5s'
+
 [[vm]]
   cpu_kind = 'shared'
   cpus = 1

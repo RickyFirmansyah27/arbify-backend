@@ -12,15 +12,20 @@ export const GetCachedUSDIDR = () => {
 };
 
 const withGlobalTimeout = async (source, fetchFn, timeoutMs) => {
+  let timeoutId = null;
   const result = await Promise.race([
     fetchFn(),
     new Promise((resolve) => {
-      setTimeout(() => {
+      timeoutId = setTimeout(() => {
         log.warn(`Exchange ${source} global timeout after ${timeoutMs}ms, returning empty`);
         resolve({});
       }, timeoutMs);
     })
   ]);
+  // Cancel the timer if fetchFn won the race — prevents ghost WARN logs
+  if (timeoutId !== null) {
+    clearTimeout(timeoutId);
+  }
   return result;
 };
 
@@ -244,13 +249,14 @@ export const GetMarketDataFromSources = async () => {
         };
       });
 
-      const successfulBinanceFetches = _.keys(binanceBatch).length;
-      const successfulBybitFetches   = _.keys(bybitBatch).length;
-      const successfulGateioFetches  = _.keys(gateioBatch).length;
-      const successfulTokocryptoFetches = _.keys(tokocryptoBatch).length;
-      const successfulIndodaxFetches = _.keys(indodaxBatch).length;
-      const successfulRekuFetches = _.keys(rekuBatch).length;
-      const successfulPintuFetches = _.keys(pintuBatch).length;
+      // Count only coins that overlap with COIN_KEYS (what we actually use for arbitrage)
+      const successfulBinanceFetches    = coins.filter((c) => binanceBatch[c]).length;
+      const successfulBybitFetches      = coins.filter((c) => bybitBatch[c]).length;
+      const successfulGateioFetches     = coins.filter((c) => gateioBatch[c]).length;
+      const successfulTokocryptoFetches = coins.filter((c) => tokocryptoBatch[c]).length;
+      const successfulIndodaxFetches    = coins.filter((c) => indodaxBatch[c]).length;
+      const successfulRekuFetches       = coins.filter((c) => rekuBatch[c]).length;
+      const successfulPintuFetches      = coins.filter((c) => pintuBatch[c]).length;
 
       const binanceStatus = successfulBinanceFetches > 0 ? 'UP' : 'DOWN';
       const bybitStatus   = successfulBybitFetches   > 0 ? 'UP' : 'DOWN';

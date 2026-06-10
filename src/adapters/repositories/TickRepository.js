@@ -257,6 +257,7 @@ export class TickRepository {
         FROM price_ticks
         WHERE symbol = ? AND timestamp >= ? AND ${buyCol} IS NOT NULL AND ${buyCol} > 0 AND ${sellCol} IS NOT NULL AND ${sellCol} > 0
         ORDER BY timestamp ASC
+        LIMIT 2000
       `,
       args: [sym, cutoff],
     });
@@ -270,6 +271,8 @@ export class TickRepository {
       sql: QUERIES.GET_BEST_TIME_ANALYTICS,
       args: [sym, cutoff],
     });
+    // GET_BEST_TIME_ANALYTICS groups by hour+day_of_week → max 168 rows (24h × 7d)
+    // No additional limit needed since aggregation already caps the output
     return res.rows;
   }
 
