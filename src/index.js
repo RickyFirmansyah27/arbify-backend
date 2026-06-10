@@ -9,7 +9,7 @@ import { BaseResponse } from './shared/utils/baseResponse.js';
 import { router } from './infrastructure/web/routes/index.js';
 import { Logger } from './infrastructure/logger/index.js';
 import { checkDbHealth } from './infrastructure/database/dbService.js';
-import { runStartupChecks } from './infrastructure/startup/startupService.js';
+import { initializeApp } from './infrastructure/startup/startupService.js';
 import { redisPing } from './infrastructure/config/redis.js';
 
 const log = Logger.with('Arbify');
@@ -56,7 +56,7 @@ app.notFound((c) => {
 });
 
 if (process.env.NODE_ENV !== 'test') {
-  await runStartupChecks();
+  await initializeApp();
 
   // Start the HTTP server
   serve({

@@ -3,6 +3,7 @@ import { FetchWhaleAlertsLive } from '../gateways/WhaleAlertGateway.js';
 import { Logger } from '../../infrastructure/logger/index.js';
 import { COIN_KEYS } from '../../infrastructure/config/coinConfig.js';
 import { GetCachedScan, GetOpportunitiesForCoin } from '../../core/usecases/scanner/scannerService.js';
+import { QueryHistoryTicks } from '../../infrastructure/database/dbService.js';
 
 const log = Logger.with('StreamController');
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || '*';
@@ -23,11 +24,30 @@ export const StreamController = {
 
     return new Response(
       new ReadableStream({
-        start(controller) {
+        async start(controller) {
           const encode = (data) => new TextEncoder().encode(data);
 
           controller.enqueue(encode(`data: ${JSON.stringify({ type: 'connected', symbol })}\n\n`));
 
+          // 1. Populate with last 5 minutes of historical ticks
+          try {
+            const history = await QueryHistoryTicks(symbol, 300);
+            for (const tick of history) {
+              controller.enqueue(
+                encode(`data: ${JSON.stringify({
+                  type: 'tick',
+                  symbol: tick.symbol,
+                  exchange: 'binance',
+                  price: tick.price,
+                  timestamp: tick.timestamp
+                })}\n\n`)
+              );
+            }
+          } catch (err) {
+            log.error(`Failed to load initial ticks history for ${symbol}: ${err.message}`);
+          }
+
+          // 2. Subscribe to live ticks via WebSocket
           const tickHandler = (tick) => {
             try {
               controller.enqueue(
