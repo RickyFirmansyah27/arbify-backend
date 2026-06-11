@@ -18,6 +18,7 @@ export class UserRepository {
       telegramChatId: row.telegram_chat_id,
       apiKey: row.api_key,
       onboardingCompleted: row.onboarding_completed === 1,
+      hyperliquidFollowing: row.hyperliquid_following === 1,
       createdAt: row.created_at,
     });
     user.passwordHash = row.password_hash;
@@ -63,7 +64,7 @@ export class UserRepository {
     const createdAt = new Date().toISOString();
     return await this.client.execute({
       sql: QUERIES.INSERT_USER,
-      args: [username, email, passwordHash, role, null, null, createdAt],
+      args: [username, email, passwordHash, role, null, null, 0, createdAt],
     });
   }
 
@@ -71,7 +72,7 @@ export class UserRepository {
     const createdAt = new Date().toISOString();
     const insertResult = await this.client.execute({
       sql: QUERIES.INSERT_USER,
-      args: [username, email, passwordHash, 'FREE', null, null, createdAt],
+      args: [username, email, passwordHash, 'FREE', null, null, 0, createdAt],
     });
     const userId = Number(insertResult.lastInsertRowid);
     await this.client.execute({
@@ -106,6 +107,13 @@ export class UserRepository {
     return await this.client.execute({
       sql: QUERIES.UPDATE_USER_ONBOARDING_COMPLETED,
       args: [completed ? 1 : 0, id],
+    });
+  }
+
+  async updateHyperliquidFollowing(id, following) {
+    return await this.client.execute({
+      sql: QUERIES.UPDATE_USER_HYPERLIQUID_FOLLOWING,
+      args: [following ? 1 : 0, id],
     });
   }
 

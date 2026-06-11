@@ -35,7 +35,7 @@ describe('Auth API Endpoints Tests', () => {
     });
     const body = await res.json();
     assert.equal(body.success, false);
-    assert.ok(body.error.includes('sudah terdaftar'));
+    assert.ok(body.message.includes('sudah terdaftar'));
   });
 
   it('should reject registration with invalid email domain', async () => {

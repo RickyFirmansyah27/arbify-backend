@@ -42,9 +42,10 @@ export const BlacklistToken = async (token, exp) => {
 
   inMemoryBlacklist.add(token);
   if (ttl > 0) {
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       inMemoryBlacklist.delete(token);
     }, ttl * 1000);
+    timer.unref();
   }
 };
 

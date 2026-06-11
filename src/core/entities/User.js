@@ -7,6 +7,7 @@ export class User {
     telegramChatId = null,
     apiKey = null,
     onboardingCompleted = false,
+    hyperliquidFollowing = false,
     createdAt = new Date()
   }) {
     this.id = id;
@@ -16,6 +17,7 @@ export class User {
     this.telegramChatId = telegramChatId;
     this.apiKey = apiKey;
     this.onboardingCompleted = onboardingCompleted;
+    this.hyperliquidFollowing = hyperliquidFollowing;
     this.createdAt = createdAt;
   }
 

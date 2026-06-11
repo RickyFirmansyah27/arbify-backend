@@ -15,6 +15,7 @@ export const RunMigration = async (client) => {
         telegram_chat_id    TEXT,
         api_key             TEXT    UNIQUE,
         onboarding_completed INTEGER NOT NULL DEFAULT 0,
+        hyperliquid_following INTEGER NOT NULL DEFAULT 0,
         created_at          TEXT    NOT NULL
       )
     `);

@@ -184,6 +184,10 @@ export const UpdateUserOnboardingCompleted = async (id, completed) => {
   return await userRepo.updateOnboardingCompleted(id, completed);
 };
 
+export const UpdateUserHyperliquidFollowing = async (id, following) => {
+  return await userRepo.updateHyperliquidFollowing(id, following);
+};
+
 export const LogAffiliateClick = async (userId, exchange, coin) => {
   return await userRepo.logAffiliateClick(userId, exchange, coin);
 };

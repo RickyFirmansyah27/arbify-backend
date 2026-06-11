@@ -90,6 +90,7 @@ export const MIGRATE_ADD_LOCAL_PRICES = [
   `ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE users ADD COLUMN email_verification_token TEXT`,
   `ALTER TABLE users ADD COLUMN email_verification_expires TEXT`,
+  `ALTER TABLE users ADD COLUMN hyperliquid_following INTEGER NOT NULL DEFAULT 0`,
 ];
 
 export const INSERT_TICK = `
@@ -142,8 +143,8 @@ export const GET_TICKS_FOR_HEATMAP = `
 `;
 
 export const INSERT_USER = `
-  INSERT INTO users (username, email, password_hash, role, telegram_chat_id, api_key, created_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO users (username, email, password_hash, role, telegram_chat_id, api_key, hyperliquid_following, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
 export const GET_USER_BY_USERNAME = `
@@ -181,6 +182,10 @@ export const INSERT_AFFILIATE_CLICK = `
 
 export const UPDATE_USER_ONBOARDING_COMPLETED = `
   UPDATE users SET onboarding_completed = ? WHERE id = ?
+`;
+
+export const UPDATE_USER_HYPERLIQUID_FOLLOWING = `
+  UPDATE users SET hyperliquid_following = ? WHERE id = ?
 `;
 
 export const INSERT_WATCHLIST = `

@@ -8,6 +8,7 @@ import { paymentRoute } from './paymentRoute.js';
 import { watchlistRoute } from './watchlistRoute.js';
 import { journalRoute } from './journalRoute.js';
 import { b2bRoute } from './b2bRoute.js';
+import { hyperliquidRoute } from './hyperliquidRoute.js';
 
 import { inMemoryRateLimiter } from '../../middleware/rateLimiter.js';
 import { optionalAuth } from '../../middleware/authMiddleware.js';
@@ -31,3 +32,4 @@ router.route('/tracker', trackerRoute);
 router.route('/stream', streamRoute);
 router.route('/arbitrage', arbitrageRoute);
 router.route('/b2b', b2bRoute);
+router.route('/hyperliquid', hyperliquidRoute);
