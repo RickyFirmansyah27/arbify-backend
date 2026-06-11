@@ -9,6 +9,8 @@ import { LogAffiliateClick } from '../../core/usecases/auth/LogAffiliateClick.js
 import { CompleteOnboarding } from '../../core/usecases/auth/CompleteOnboarding.js';
 import { VerifyEmail } from '../../core/usecases/auth/VerifyEmail.js';
 import { LogoutUser } from '../../core/usecases/auth/LogoutUser.js';
+import { ForgotPassword } from '../../core/usecases/auth/ForgotPassword.js';
+import { ResetPassword } from '../../core/usecases/auth/ResetPassword.js';
 
 export const AuthController = {
   register: async (c) => {
@@ -104,5 +106,17 @@ export const AuthController = {
     await LogoutUser({ token, tokenPayload: payload });
     deleteCookie(c, 'token', { path: '/' });
     return BaseResponse(c, null, 'Logout berhasil. Sesi Anda telah diakhiri.');
+  },
+
+  forgotPassword: async (c) => {
+    const { email } = await c.req.json();
+    await ForgotPassword({ email });
+    return BaseResponse(c, null, 'Email instruksi atur ulang password telah dikirim.');
+  },
+
+  resetPassword: async (c) => {
+    const { token, password } = await c.req.json();
+    await ResetPassword({ token, newPassword: password });
+    return BaseResponse(c, null, 'Password berhasil diperbarui. Silakan login kembali dengan password baru Anda.');
   },
 };

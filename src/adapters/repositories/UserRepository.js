@@ -25,6 +25,8 @@ export class UserRepository {
     user.emailVerified = row.email_verified === 1;
     user.emailVerificationToken = row.email_verification_token;
     user.emailVerificationExpires = row.email_verification_expires;
+    user.passwordResetToken = row.password_reset_token;
+    user.passwordResetExpires = row.password_reset_expires;
     return user;
   }
 
@@ -144,6 +146,35 @@ export class UserRepository {
     return await this.client.execute({
       sql: QUERIES.MARK_EMAIL_VERIFIED,
       args: [userId],
+    });
+  }
+
+  async setPasswordResetToken(email, token, expiresAt) {
+    return await this.client.execute({
+      sql: QUERIES.SET_PASSWORD_RESET_TOKEN,
+      args: [token, expiresAt, email],
+    });
+  }
+
+  async getByResetToken(token) {
+    const res = await this.client.execute({
+      sql: QUERIES.GET_USER_BY_RESET_TOKEN,
+      args: [token],
+    });
+    return this.mapToEntity(res.rows[0]);
+  }
+
+  async clearPasswordResetToken(userId) {
+    return await this.client.execute({
+      sql: QUERIES.CLEAR_PASSWORD_RESET_TOKEN,
+      args: [userId],
+    });
+  }
+
+  async updatePasswordHash(userId, passwordHash) {
+    return await this.client.execute({
+      sql: QUERIES.UPDATE_PASSWORD_HASH,
+      args: [passwordHash, userId],
     });
   }
 }

@@ -21,3 +21,7 @@ authRoute.get('/verify-email/:token', AuthController.verifyEmail);
 
 // Server-side logout — invalidates token via blacklist
 authRoute.post('/logout', requireAuth, AuthController.logout);
+
+// Password Reset — token expiry: 1 hour
+authRoute.post('/forgot-password', strictRateLimiter(), AuthController.forgotPassword); // body: { email }
+authRoute.post('/reset-password', AuthController.resetPassword); // body: { token, password }

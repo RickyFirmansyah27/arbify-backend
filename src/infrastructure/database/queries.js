@@ -93,6 +93,11 @@ export const MIGRATE_ADD_LOCAL_PRICES = [
   `ALTER TABLE users ADD COLUMN hyperliquid_following INTEGER NOT NULL DEFAULT 0`,
 ];
 
+export const MIGRATE_RESET_PASSWORD_COLS = [
+  `ALTER TABLE users ADD COLUMN password_reset_token TEXT`,
+  `ALTER TABLE users ADD COLUMN password_reset_expires TEXT`,
+];
+
 export const INSERT_TICK = `
   INSERT OR REPLACE INTO price_ticks (
     timestamp, symbol, binance_price, bybit_price, gateio_price,
@@ -293,4 +298,28 @@ export const MARK_EMAIL_VERIFIED = `
       email_verification_token = NULL,
       email_verification_expires = NULL
   WHERE id = ?
+`;
+
+// ─── Password Reset ────────────────────────────────────────────────────────────
+
+export const SET_PASSWORD_RESET_TOKEN = `
+  UPDATE users
+  SET password_reset_token = ?,
+      password_reset_expires = ?
+  WHERE email = ?
+`;
+
+export const GET_USER_BY_RESET_TOKEN = `
+  SELECT * FROM users WHERE password_reset_token = ?
+`;
+
+export const CLEAR_PASSWORD_RESET_TOKEN = `
+  UPDATE users
+  SET password_reset_token = NULL,
+      password_reset_expires = NULL
+  WHERE id = ?
+`;
+
+export const UPDATE_PASSWORD_HASH = `
+  UPDATE users SET password_hash = ? WHERE id = ?
 `;

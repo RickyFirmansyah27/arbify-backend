@@ -135,6 +135,40 @@ export class EmailGateway {
     });
   }
 
+  static async sendResetPasswordEmail({ email, username, token }) {
+    const appUrl = getAppUrl();
+    const resetUrl = `${appUrl}/reset-password?token=${token}&email=${encodeURIComponent(email)}`;
+    const isProd = process.env.NODE_ENV === 'production';
+
+    const html = emailWrapper(`
+      <span class="tag" style="background:#f43f5e; color:#fff;">Reset Password</span>
+      <p>Hei <strong>${username}</strong>! 👋</p>
+      <p>
+        Kami menerima permintaan untuk merestart/mengatur ulang password akun Arbify Indonesia Anda.
+      </p>
+      <p>Klik tombol di bawah ini untuk mengganti password Anda dengan yang baru:</p>
+      <p style="text-align:center; margin: 24px 0;">
+        <a href="${resetUrl}" class="cta" style="background-color: #f43f5e !important; color: #ffffff !important; border: 2px solid #000000 !important; border-radius: 8px !important; box-shadow: 3px 3px 0px #000000 !important; font-family: sans-serif !important; font-weight: 800 !important; font-size: 15px !important; text-decoration: none !important; display: inline-block !important; padding: 14px 32px !important; text-transform: uppercase !important; letter-spacing: 0.5px !important; transition: all 0.2s ease !important;">✓ Atur Ulang Password</a>
+      </p>
+      ${!isProd ? `
+        <hr class="divider"/>
+        <p style="font-size:12px; color:#666;">
+          Jika tombol tidak berfungsi, salin URL ini ke browser Anda:
+        </p>
+        <div class="mono">${resetUrl}</div>
+      ` : ''}
+      <p style="font-size:12px; color:#888; margin-top:16px;">
+        ⚠️ Link reset password ini hanya berlaku selama <strong>1 jam</strong>. Jika Anda tidak meminta pengaturan ulang ini, silakan abaikan email ini dengan aman.
+      </p>
+    `);
+
+    return this.sendMail({
+      to: email,
+      subject: '🔑 Atur Ulang Password Akun Arbify Anda',
+      html,
+    });
+  }
+
   static async sendUpgradeConfirmationEmail({ email, username, tier, orderId }) {
     const appUrl = getAppUrl();
 

@@ -25,9 +25,17 @@ export const closeTestDb = async () => {
 };
 
 export const setupTestDb = async () => {
+  const dbUrl = config.db.url || '';
+  if (!dbUrl.startsWith('file:')) {
+    console.warn('[TestDbHelper] SKIP DROP — remote DB detected (%s). Running migrations only.', dbUrl);
+    ClearRealtimeTicksStore();
+    await RunMigration();
+    return;
+  }
+
   const client = getTestDbClient();
 
-  // Drop tables if they exist
+  // Drop tables if they exist — only runs on local file: databases
   const dropTables = [
     'DROP TABLE IF EXISTS user_watchlist',
     'DROP TABLE IF EXISTS trade_journal',
@@ -58,6 +66,12 @@ export const setupTestDb = async () => {
 };
 
 export const seedTestDb = async () => {
+  const dbUrl = config.db.url || '';
+  if (!dbUrl.startsWith('file:')) {
+    console.warn('[TestDbHelper] SKIP SEED — remote DB detected.');
+    return;
+  }
+
   const client = getTestDbClient();
   const passwordHash = await HashPassword('password123');
 

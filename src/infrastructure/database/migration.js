@@ -77,6 +77,18 @@ export const RunMigration = async (client) => {
     }
   }
 
+  for (const sql of QUERIES.MIGRATE_RESET_PASSWORD_COLS) {
+    try {
+      await client.execute(sql);
+      log.info(`Migration applied: ${sql.trim().substring(0, 60)}...`);
+    } catch (err) {
+      const msg = err.message ?? '';
+      if (!msg.toLowerCase().includes('duplicate column')) {
+        log.warn(`Migration skipped (already applied or error): ${msg}`);
+      }
+    }
+  }
+
   try {
     await client.execute(`
       CREATE TABLE IF NOT EXISTS user_watchlist (

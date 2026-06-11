@@ -65,7 +65,8 @@ export const MarketController = {
 
   getLiquidations: async (c) => {
     const user = c.get('user');
-    const data = await GetLiquidations({ user });
+    const minAmountUsd = c.req.query('minAmountUsd');
+    const data = await GetLiquidations({ user, minAmountUsd });
     return BaseResponse(c, data, 'Successfully retrieved live liquidations');
   },
 

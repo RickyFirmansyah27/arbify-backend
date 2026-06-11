@@ -52,7 +52,7 @@ export const InitLiquidationWebSocket = () => {
         const amountUsd = quantity * avgPrice;
         const timestamp = o.T;
 
-        if (amountUsd >= 5000) {
+        if (amountUsd >= 1000) {
           const liquidation = {
             id: 'liq_' + timestamp + '_' + Math.random().toString(36).substring(2, 5),
             symbol,
@@ -66,7 +66,7 @@ export const InitLiquidationWebSocket = () => {
 
           liquidationCache.unshift(liquidation);
 
-          if (liquidationCache.length > 30) {
+          if (liquidationCache.length > 100) {
             liquidationCache.pop();
           }
         }

@@ -298,3 +298,35 @@ export const GetUserByVerificationToken = async (token) => {
 export const MarkEmailVerified = async (userId) => {
   return await userRepo.markEmailVerified(userId);
 };
+
+export const SetPasswordResetToken = async (email, token, expiresAt) => {
+  return await userRepo.setPasswordResetToken(email, token, expiresAt);
+};
+
+export const GetUserByResetToken = async (token) => {
+  const entity = await userRepo.getByResetToken(token);
+  if (!entity) {
+    return null;
+  }
+  return {
+    id: entity.id,
+    username: entity.username,
+    email: entity.email,
+    password_hash: entity.passwordHash,
+    role: entity.role,
+    email_verified: entity.emailVerified ? 1 : 0,
+    telegram_chat_id: entity.telegramChatId,
+    api_key: entity.apiKey,
+    password_reset_token: entity.passwordResetToken,
+    password_reset_expires: entity.passwordResetExpires,
+    created_at: entity.createdAt,
+  };
+};
+
+export const ClearPasswordResetToken = async (userId) => {
+  return await userRepo.clearPasswordResetToken(userId);
+};
+
+export const UpdatePasswordHash = async (userId, passwordHash) => {
+  return await userRepo.updatePasswordHash(userId, passwordHash);
+};
