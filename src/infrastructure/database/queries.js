@@ -60,19 +60,23 @@ export const DROP_AND_CREATE_TABLES = `
   CREATE INDEX IF NOT EXISTS idx_trade_journal_user_id
     ON trade_journal(user_id);
 
-  CREATE TABLE IF NOT EXISTS orders (
-    order_id    TEXT    PRIMARY KEY,
-    user_id     INTEGER NOT NULL,
-    username    TEXT    NOT NULL,
-    tier        TEXT    NOT NULL,
-    amount      INTEGER NOT NULL,
-    status      TEXT    NOT NULL DEFAULT 'pending',
-    created_at  TEXT    NOT NULL,
+  CREATE TABLE IF NOT EXISTS payment_orders (
+    id                  TEXT    PRIMARY KEY,
+    user_id             INTEGER NOT NULL,
+    username            TEXT,
+    tier                TEXT    NOT NULL,
+    amount              REAL    NOT NULL,
+    provider            TEXT    NOT NULL,
+    status              TEXT    NOT NULL DEFAULT 'pending',
+    snap_token          TEXT,
+    redirect_url        TEXT,
+    created_at          TEXT    DEFAULT (datetime('now', 'localtime')),
+    settled_at          TEXT,
     FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
   );
 
-  CREATE INDEX IF NOT EXISTS idx_orders_user_id
-    ON orders(user_id);
+  CREATE INDEX IF NOT EXISTS idx_payment_orders_user_id
+    ON payment_orders(user_id);
 `;
 
 // Safe migration: add local exchange columns and user columns to existing databases.
@@ -263,19 +267,19 @@ export const GET_TRADE_JOURNAL_STATS = `
   WHERE user_id = ?
 `;
 
-// ─── Orders (DOKU Payment) ────────────────────────────────────────────────────
+// ─── Orders (DOKU/Midtrans Payment) ───────────────────────────────────────────
 
 export const CREATE_ORDER = `
-  INSERT INTO orders (order_id, user_id, username, tier, amount, status, created_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?)
+  INSERT INTO payment_orders (id, user_id, username, tier, amount, provider, status, created_at)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 `;
 
 export const GET_ORDER_BY_ID = `
-  SELECT * FROM orders WHERE order_id = ?
+  SELECT * FROM payment_orders WHERE id = ?
 `;
 
 export const UPDATE_ORDER_STATUS = `
-  UPDATE orders SET status = ? WHERE order_id = ?
+  UPDATE payment_orders SET status = ? WHERE id = ?
 `;
 
 // ─── Email Verification ───────────────────────────────────────────────────────

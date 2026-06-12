@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { ValidationError } from '../../../shared/utils/customErrors.js';
-import { CreateOrder } from '../../../infrastructure/database/dbService.js';
+import { CreateOrder, UpdateOrderProvider } from '../../../infrastructure/database/dbService.js';
 import { DokuGateway } from '../../../adapters/gateways/DokuGateway.js';
 import { MidtransGateway } from '../../../adapters/gateways/MidtransGateway.js';
 
@@ -74,6 +74,8 @@ export const CreateCheckout = async ({ user, tier }) => {
       customer,
       paymentDueMin: 1440,
     });
+
+    await UpdateOrderProvider(orderId, 'doku');
 
     return {
       orderId,

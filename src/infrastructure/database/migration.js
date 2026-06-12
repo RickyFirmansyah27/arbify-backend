@@ -129,20 +129,24 @@ export const RunMigration = async (client) => {
 
   try {
     await client.execute(`
-      CREATE TABLE IF NOT EXISTS orders (
-        order_id    TEXT    PRIMARY KEY,
-        user_id     INTEGER NOT NULL,
-        username    TEXT    NOT NULL,
-        tier        TEXT    NOT NULL,
-        amount      INTEGER NOT NULL,
-        status      TEXT    NOT NULL DEFAULT 'pending',
-        created_at  TEXT    NOT NULL,
+      CREATE TABLE IF NOT EXISTS payment_orders (
+        id                  TEXT    PRIMARY KEY,
+        user_id             INTEGER NOT NULL,
+        username            TEXT,
+        tier                TEXT    NOT NULL,
+        amount              REAL    NOT NULL,
+        provider            TEXT    NOT NULL,
+        status              TEXT    NOT NULL DEFAULT 'pending',
+        snap_token          TEXT,
+        redirect_url        TEXT,
+        created_at          TEXT    DEFAULT (datetime('now', 'localtime')),
+        settled_at          TEXT,
         FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     `);
-    await client.execute(`CREATE INDEX IF NOT EXISTS idx_orders_user_id ON orders(user_id)`);
-    log.info('Migration: orders table verified/created.');
+    await client.execute(`CREATE INDEX IF NOT EXISTS idx_payment_orders_user_id ON payment_orders(user_id)`);
+    log.info('Migration: payment_orders table verified/created.');
   } catch (err) {
-    log.warn(`Migration orders failed: ${err.message}`);
+    log.warn(`Migration payment_orders failed: ${err.message}`);
   }
 };

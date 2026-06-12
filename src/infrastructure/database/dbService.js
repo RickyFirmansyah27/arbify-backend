@@ -270,6 +270,10 @@ export const UpdateOrderStatus = async (orderId, status) => {
   return await orderRepo.updateStatus(orderId, status);
 };
 
+export const UpdateOrderProvider = async (orderId, provider) => {
+  return await orderRepo.updateProvider(orderId, provider);
+};
+
 export const SetEmailVerificationToken = async (userId, token, expiresAt) => {
   return await userRepo.setEmailVerificationToken(userId, token, expiresAt);
 };

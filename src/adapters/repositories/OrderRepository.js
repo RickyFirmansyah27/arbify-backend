@@ -11,7 +11,7 @@ export class OrderRepository {
       return null;
     }
     const order = new Order({
-      id: row.order_id,
+      id: row.id,
       userId: row.user_id,
       amount: row.amount,
       currency: 'IDR',
@@ -25,11 +25,11 @@ export class OrderRepository {
     return order;
   }
 
-  async create({ orderId, userId, username, tier, amount, status }) {
+  async create({ orderId, userId, username, tier, amount, status, provider = 'midtrans' }) {
     const createdAt = new Date().toISOString();
     return await this.client.execute({
       sql: QUERIES.CREATE_ORDER,
-      args: [orderId, userId, username, tier, amount, status, createdAt],
+      args: [orderId, userId, username, tier, amount, provider, status, createdAt],
     });
   }
 
@@ -45,6 +45,13 @@ export class OrderRepository {
     return await this.client.execute({
       sql: QUERIES.UPDATE_ORDER_STATUS,
       args: [status, orderId],
+    });
+  }
+
+  async updateProvider(orderId, provider) {
+    return await this.client.execute({
+      sql: 'UPDATE payment_orders SET provider = ? WHERE id = ?',
+      args: [provider, orderId],
     });
   }
 }
