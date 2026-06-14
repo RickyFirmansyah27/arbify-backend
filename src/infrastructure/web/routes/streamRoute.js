@@ -7,3 +7,4 @@ export const streamRoute = new Hono();
 streamRoute.get('/', StreamController.streamTicks);
 streamRoute.get('/whale-alerts', optionalAuth, StreamController.streamWhaleAlerts);
 streamRoute.get('/opportunities', optionalAuth, StreamController.streamOpportunities);
+streamRoute.get('/liquidations', StreamController.streamLiquidations);

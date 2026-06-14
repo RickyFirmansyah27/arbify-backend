@@ -1,5 +1,8 @@
 import WebSocket from 'ws';
+import { HttpsProxyAgent } from 'https-proxy-agent';
+import { config } from '../../infrastructure/config/globalConfig.js';
 import { Logger } from '../../infrastructure/logger/index.js';
+import { appEventBus } from '../../infrastructure/events/AppEventBus.js';
 
 const log = Logger.with('LiquidationGateway');
 
@@ -23,7 +26,12 @@ export const InitLiquidationWebSocket = () => {
   log.info('Connecting to Binance Futures Liquidation stream...');
 
   try {
-    ws = new WebSocket(url);
+    const wsOptions = {};
+    if (config.proxyUrl) {
+      log.info(`Using proxy for Liquidation WS: ${config.proxyUrl}`);
+      wsOptions.agent = new HttpsProxyAgent(config.proxyUrl);
+    }
+    ws = new WebSocket(url, wsOptions);
   } catch (error) {
     log.error(`Failed to construct Liquidation WebSocket: ${error.message}`);
     ScheduleReconnect();
@@ -52,7 +60,11 @@ export const InitLiquidationWebSocket = () => {
         const amountUsd = quantity * avgPrice;
         const timestamp = o.T;
 
-        if (amountUsd >= 1000) {
+        // Capture all events for debugging and allow lower threshold in dev
+        const isDev = process.env.NODE_ENV === 'development' || !process.env.NODE_ENV;
+        const threshold = isDev ? 1 : 1000;
+
+        if (amountUsd >= threshold) {
           const liquidation = {
             id: 'liq_' + timestamp + '_' + Math.random().toString(36).substring(2, 5),
             symbol,
@@ -64,7 +76,16 @@ export const InitLiquidationWebSocket = () => {
             timestamp
           };
 
+          log.info(`[LIQUIDATION EVENT DETECTED] ${liquidation.coin} | ${liquidation.side} | Amount: $${liquidation.amountUsd}`);
+
           liquidationCache.unshift(liquidation);
+
+          // Emit to event bus for real-time streaming
+          try {
+            appEventBus.emit('new-liquidation', liquidation);
+          } catch (emitErr) {
+            log.error(`Failed to emit liquidation event: ${emitErr.message}`);
+          }
 
           if (liquidationCache.length > 100) {
             liquidationCache.pop();

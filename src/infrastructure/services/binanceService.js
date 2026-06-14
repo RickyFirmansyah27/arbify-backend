@@ -1,4 +1,5 @@
 import WebSocket from 'ws';
+import { HttpsProxyAgent } from 'https-proxy-agent';
 import { Logger } from '../logger/index.js';
 import { InsertRealtimeTick } from '../database/dbService.js';
 import { subscribe, unsubscribe, broadcast } from '../web/websocket.js';
@@ -52,7 +53,12 @@ export const InitBinanceWebSocket = () => {
   log.info(`Connecting to Binance WebSocket Combined Streams (50 coins)...`);
 
   try {
-    ws = new WebSocket(binanceWsUrl);
+    const wsOptions = {};
+    if (config.proxyUrl) {
+      log.info(`Using proxy for Binance WS Ticks: ${config.proxyUrl}`);
+      wsOptions.agent = new HttpsProxyAgent(config.proxyUrl);
+    }
+    ws = new WebSocket(binanceWsUrl, wsOptions);
   } catch (error) {
     log.error(`Failed to construct WebSocket: ${error.message}`);
     ScheduleReconnect();

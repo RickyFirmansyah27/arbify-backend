@@ -5,6 +5,7 @@ import { COIN_KEYS } from '../../infrastructure/config/coinConfig.js';
 import { GetCachedScan, GetOpportunitiesForCoin } from '../../core/usecases/scanner/scannerService.js';
 import { QueryHistoryTicks } from '../../infrastructure/database/dbService.js';
 import { appEventBus } from '../../infrastructure/events/AppEventBus.js';
+import { GetLatestLiquidations } from '../gateways/LiquidationGateway.js';
 
 const log = Logger.with('StreamController');
 const ALLOW_ORIGIN = process.env.ALLOW_ORIGIN || '*';
@@ -314,6 +315,79 @@ export const StreamController = {
 
           c.req.raw.signal?.addEventListener('abort', () => {
             log.info(`SSE client disconnected from Opportunities`);
+            ensureCleanup();
+          });
+        },
+      }),
+      {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/event-stream',
+          'Cache-Control': 'no-cache',
+          'Connection': 'keep-alive',
+          'X-Accel-Buffering': 'no',
+          'Access-Control-Allow-Origin': ALLOW_ORIGIN,
+          'Access-Control-Allow-Methods': 'GET, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type',
+        },
+      }
+    );
+  },
+
+  streamLiquidations: (c) => {
+    log.info(`SSE client connected for Liquidations`);
+
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          const encode = (data) => new TextEncoder().encode(data);
+          let cleanedUp = false;
+          let onLiquidation;
+          let heartbeat;
+
+          const ensureCleanup = () => {
+            if (cleanedUp) { return; }
+            cleanedUp = true;
+            clearInterval(heartbeat);
+            if (onLiquidation) { appEventBus.off('new-liquidation', onLiquidation); }
+          };
+
+          // Send connection handshake and existing cached liquidations immediately
+          try {
+            controller.enqueue(encode(`data: ${JSON.stringify({ type: 'connected' })}\n\n`));
+            
+            const initial = GetLatestLiquidations();
+            if (initial && initial.length > 0) {
+              controller.enqueue(
+                encode(`data: ${JSON.stringify({ type: 'snapshot', liquidations: initial })}\n\n`)
+              );
+            }
+          } catch (err) {
+            log.error(`Failed to send initial liquidations: ${err.message}`);
+          }
+
+          // Subscribe to new real-time liquidations
+          onLiquidation = (liquidation) => {
+            try {
+              controller.enqueue(
+                encode(`data: ${JSON.stringify({ type: 'liquidation', liquidation })}\n\n`)
+              );
+            } catch {
+              ensureCleanup();
+            }
+          };
+          appEventBus.on('new-liquidation', onLiquidation);
+
+          heartbeat = setInterval(() => {
+            try {
+              controller.enqueue(encode(`: heartbeat\n\n`));
+            } catch {
+              ensureCleanup();
+            }
+          }, 15000);
+
+          c.req.raw.signal?.addEventListener('abort', () => {
+            log.info(`SSE client disconnected from Liquidations`);
             ensureCleanup();
           });
         },

@@ -8,6 +8,7 @@ const cleanEnvVar = (val) => {
 };
 
 export const config = {
+  proxyUrl: cleanEnvVar(process.env.PROXY_URL),
   db: {
     url: cleanEnvVar(process.env.TURSO_DATABASE_URL),
     authToken: cleanEnvVar(process.env.TURSO_AUTH_TOKEN),
