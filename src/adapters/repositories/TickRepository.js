@@ -95,7 +95,7 @@ export class TickRepository {
   async ensurePrepopulated(symbol) {
     const sym = symbol.toLowerCase();
     const existingTicks = this.realtimeTicksStore.get(sym) || [];
-    if (existingTicks.length >= 10) {
+    if (existingTicks.length >= 15) {
       return;
     }
     if (this.prepopulatePromises.has(sym)) {
@@ -109,7 +109,7 @@ export class TickRepository {
         const response = await withRetry(
           () => {
             return binanceClient.get('/klines', {
-              params: { symbol: fetchSymbol, interval: '1m', limit: 10 },
+              params: { symbol: fetchSymbol, interval: '1m', limit: 15 },
             });
           },
           {
