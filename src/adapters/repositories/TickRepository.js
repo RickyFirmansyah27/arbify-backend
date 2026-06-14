@@ -84,9 +84,9 @@ export class TickRepository {
     }
     const ticks = this.realtimeTicksStore.get(sym);
     ticks.push(tick);
-    
-    // Prevent memory leaks / OOM by keeping max 300 ticks in-memory (RAM 512MB limit)
-    if (ticks.length > 300) {
+
+    // Keep max 900 ticks in-memory: 300 historical (1s klines) + ~600 live ticks buffer
+    if (ticks.length > 900) {
       ticks.shift();
     }
     return { rowsAffected: 1 };
@@ -95,7 +95,8 @@ export class TickRepository {
   async ensurePrepopulated(symbol) {
     const sym = symbol.toLowerCase();
     const existingTicks = this.realtimeTicksStore.get(sym) || [];
-    if (existingTicks.length >= 15) {
+    // Skip if already have enough ticks (300 = 5 min of 1s klines)
+    if (existingTicks.length >= 300) {
       return;
     }
     if (this.prepopulatePromises.has(sym)) {
@@ -105,11 +106,11 @@ export class TickRepository {
     const promise = (async () => {
       try {
         const fetchSymbol = sym.toUpperCase();
-        const limit = 600;
         const response = await withRetry(
           () => {
+            // Fetch 300 x 1-second klines = 5 minutes of high-resolution history
             return binanceClient.get('/klines', {
-              params: { symbol: fetchSymbol, interval: '1m', limit: 15 },
+              params: { symbol: fetchSymbol, interval: '1s', limit: 300 },
             });
           },
           {
@@ -136,10 +137,10 @@ export class TickRepository {
               combined.push(t);
             }
           }
-          // Max 300 items to fit in 512MB RAM VM
-          const pruned = combined.slice(-300);
+          // Keep max 900 ticks: 300 historical + ~600 live buffer
+          const pruned = combined.slice(-900);
           this.realtimeTicksStore.set(sym, pruned);
-          log.info(`Pre-populated ${pruned.length} ticks for ${fetchSymbol} from Binance REST API.`);
+          log.info(`Pre-populated ${pruned.length} ticks for ${fetchSymbol} from Binance REST API (1s interval).`);
         } else {
           log.warn(`Invalid response format from Binance klines for ${fetchSymbol}`);
         }
@@ -160,7 +161,15 @@ export class TickRepository {
     const referenceTime = latestTick ? Number(latestTick.timestamp) : Date.now();
     const cutoff = referenceTime - durationSeconds * 1000;
     const ticks = this.realtimeTicksStore.get(sym) || [];
-    return ticks.filter((t) => t.timestamp >= cutoff);
+    
+    const firstGeIndex = ticks.findIndex((t) => t.timestamp >= cutoff);
+    if (firstGeIndex === -1) {
+      return [];
+    }
+    if (firstGeIndex > 0) {
+      return ticks.slice(firstGeIndex - 1);
+    }
+    return ticks.slice(firstGeIndex);
   }
 
   queryLatestRealtime(symbol) {

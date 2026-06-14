@@ -41,26 +41,6 @@ export const StreamController = {
 
           controller.enqueue(encode(`data: ${JSON.stringify({ type: 'connected', symbol })}\n\n`));
 
-          // 1. Populate with last 60 minutes of historical ticks (sampled for efficiency)
-          try {
-            const history = await QueryHistoryTicks(symbol, 3600);
-            const sampleRate = Math.max(1, Math.floor(history.length / 720));
-            for (let i = 0; i < history.length; i += sampleRate) {
-              const tick = history[i];
-              controller.enqueue(
-                encode(`data: ${JSON.stringify({
-                  type: 'tick',
-                  symbol: tick.symbol,
-                  exchange: 'binance',
-                  price: tick.price,
-                  timestamp: tick.timestamp
-                })}\n\n`)
-              );
-            }
-          } catch (err) {
-            log.error(`Failed to load initial ticks history for ${symbol}: ${err.message}`);
-          }
-
           // 2. Subscribe to live ticks via WebSocket
           tickHandler = (tick) => {
             try {
