@@ -1,6 +1,4 @@
 import WebSocket from 'ws';
-import { HttpsProxyAgent } from 'https-proxy-agent';
-import { config } from '../../infrastructure/config/globalConfig.js';
 import { Logger } from '../../infrastructure/logger/index.js';
 import { appEventBus } from '../../infrastructure/events/AppEventBus.js';
 
@@ -26,12 +24,7 @@ export const InitLiquidationWebSocket = () => {
   log.info('Connecting to Binance Futures Liquidation stream...');
 
   try {
-    const wsOptions = {};
-    if (config.proxyUrl) {
-      log.info(`Using proxy for Liquidation WS: ${config.proxyUrl}`);
-      wsOptions.agent = new HttpsProxyAgent(config.proxyUrl);
-    }
-    ws = new WebSocket(url, wsOptions);
+    ws = new WebSocket(url);
   } catch (error) {
     log.error(`Failed to construct Liquidation WebSocket: ${error.message}`);
     ScheduleReconnect();

@@ -1,5 +1,4 @@
 import axios from 'axios';
-import { HttpsProxyAgent } from 'https-proxy-agent';
 import 'dotenv/config';
 
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36';
@@ -11,10 +10,7 @@ const cleanEnvVar = (val) => {
   return val.trim().replace(/[\r\n]/g, '');
 };
 
-const proxyUrl = cleanEnvVar(process.env.PROXY_URL);
-const httpsAgent = proxyUrl ? new HttpsProxyAgent(proxyUrl) : undefined;
-
-const createHttpClient = (baseURL, timeoutMs, extraHeaders = {}, useProxy = false) => {
+const createHttpClient = (baseURL, timeoutMs, extraHeaders = {}) => {
   const options = {
     baseURL,
     timeout: timeoutMs,
@@ -24,10 +20,6 @@ const createHttpClient = (baseURL, timeoutMs, extraHeaders = {}, useProxy = fals
       ...extraHeaders,
     },
   };
-  if (useProxy && httpsAgent) {
-    options.httpsAgent = httpsAgent;
-    options.proxy = false; // Disable axios default proxy handling to force custom agent
-  }
   return axios.create(options);
 };
 
@@ -47,9 +39,7 @@ const pintuBaseURL = cleanEnvVar(process.env.PINTU_BASE_URL || 'https://api.pint
 
 export const binanceClient = createHttpClient(
   binanceBaseURL,
-  Number(process.env.BINANCE_TIMEOUT_MS) || 5000,
-  {},
-  true
+  Number(process.env.BINANCE_TIMEOUT_MS) || 5000
 );
 
 export const bybitClient = createHttpClient(

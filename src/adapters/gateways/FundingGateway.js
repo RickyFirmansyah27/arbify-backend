@@ -1,11 +1,7 @@
 import axios from 'axios';
-import { HttpsProxyAgent } from 'https-proxy-agent';
 import { Logger } from '../../infrastructure/logger/index.js';
 
 const log = Logger.with('FundingGateway');
-
-const proxyUrl = process.env.PROXY_URL ? process.env.PROXY_URL.trim().replace(/[\r\n]/g, '') : '';
-const httpsAgent = proxyUrl ? new HttpsProxyAgent(proxyUrl) : undefined;
 
 let fundingCache = null;
 let lastFetchTime = 0;
@@ -16,10 +12,6 @@ const CACHE_TTL_MS = 60 * 60 * 1000;
 const fetchRatesFromBinance = async () => {
   try {
     const config = { timeout: 8000 };
-    if (httpsAgent) {
-      config.httpsAgent = httpsAgent;
-      config.proxy = false;
-    }
     const res = await axios.get('https://fapi.binance.com/fapi/v1/premiumIndex', config);
     if (Array.isArray(res.data)) {
       return res.data.map(item => ({
