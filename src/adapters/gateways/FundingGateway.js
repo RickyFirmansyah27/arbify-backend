@@ -7,7 +7,7 @@ let fundingCache = null;
 let lastFetchTime = 0;
 let isFetching = false;
 
-const CACHE_TTL_MS = 60 * 60 * 1000;
+const CACHE_TTL_MS = 15 * 60 * 1000;
 
 const fetchRatesFromBinance = async () => {
   try {
