@@ -18,7 +18,7 @@ export const runStartupChecks = async () => {
     log.warn('[SECURITY] Set JWT_SECRET in your .env or Fly.io secrets before going live!');
   }
   if (!process.env.ALLOW_ORIGIN) {
-    log.warn('[SECURITY] ALLOW_ORIGIN is not set — CORS is open to all origins (*).');
+    log.warn('[SECURITY] ALLOW_ORIGIN is not set — CORS will reject all cross-origin requests.');
     log.warn('[SECURITY] Set ALLOW_ORIGIN to your frontend URL before going live!');
   }
   if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {

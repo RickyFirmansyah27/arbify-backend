@@ -1,12 +1,13 @@
 import crypto from 'crypto';
 import { GetUserByEmail, SetPasswordResetToken } from '../../../infrastructure/database/dbService.js';
 import { EmailGateway } from '../../../adapters/gateways/EmailGateway.js';
-import { NotFoundError } from '../../../shared/utils/customErrors.js';
+import { Logger } from '../../../infrastructure/logger/index.js';
 
 export const ForgotPassword = async ({ email }) => {
   const user = await GetUserByEmail(email);
   if (!user) {
-    throw new NotFoundError('Email tidak terdaftar di sistem.');
+    Logger.warn(`Forgot-password attempt for non-existent email: ${email}`);
+    return { success: true };
   }
 
   // Generate 32 bytes cryptographically secure hex token

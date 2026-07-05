@@ -46,6 +46,11 @@ redis.call('EXPIRE', key, math.ceil(windowMs / 1000))
 return count
 `;
 
+const extractClientIp = (c) =>
+  c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+  c.req.header('x-real-ip') ||
+  '127.0.0.1';
+
 const checkInMemory = (store, ip, maxRequests, windowMs) => {
   const now = Date.now();
   let timestamps = store.get(ip) || [];
@@ -93,9 +98,7 @@ const createLimiter = (maxRequests, windowMs, storeName = 'general') => {
       return await next();
     }
 
-    const clientIp = c.req.header('x-forwarded-for') ||
-                     c.req.header('x-real-ip') ||
-                     '127.0.0.1';
+    const clientIp = extractClientIp(c);
 
     const redisResult = await checkRedis(storeName, clientIp, maxRequests, windowMs);
 
@@ -138,9 +141,7 @@ const createInMemoryLimiter = (maxRequests, windowMs, storeName = 'general') => 
       return await next();
     }
 
-    const clientIp = c.req.header('x-forwarded-for') ||
-                     c.req.header('x-real-ip') ||
-                     '127.0.0.1';
+    const clientIp = extractClientIp(c);
 
     const allowed = checkInMemory(store, clientIp, maxRequests, windowMs);
     if (!allowed) {

@@ -22,15 +22,12 @@ app.use('*', secureHeaders());
 // Configure dynamic CORS matching allowed frontend domains
 app.use('*', cors({
   origin: (origin, c) => {
-    const allowOrigin = process.env.ALLOW_ORIGIN || c.env?.ALLOW_ORIGIN || '*';
-    if (allowOrigin === '*') {
-      return origin || '*';
-    }
-    const allowedOrigins = allowOrigin.split(',').map((o) => o.trim());
-    if (origin && allowedOrigins.includes(origin)) {
-      return origin;
-    }
-    return allowedOrigins[0] || '*';
+    const raw = process.env.ALLOW_ORIGIN || c.env?.ALLOW_ORIGIN;
+    if (!raw) return null;                     // reject when no explicit config
+    const allowed = raw.split(',').map(s => s.trim());
+    if (!origin) return allowed[0];            // server-to-server → use first allowed
+    if (allowed.includes(origin)) return origin;
+    return null;                               // reject unknown origins
   },
   credentials: true
 }));
