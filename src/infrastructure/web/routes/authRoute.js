@@ -24,4 +24,4 @@ authRoute.post('/logout', requireAuth, AuthController.logout);
 
 // Password Reset — token expiry: 1 hour
 authRoute.post('/forgot-password', strictRateLimiter(), AuthController.forgotPassword); // body: { email }
-authRoute.post('/reset-password', AuthController.resetPassword); // body: { token, password }
+authRoute.post('/reset-password', strictRateLimiter(), AuthController.resetPassword); // body: { token, password }

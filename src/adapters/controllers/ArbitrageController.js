@@ -2,13 +2,18 @@ import { BaseResponse } from '../../shared/utils/baseResponse.js';
 import { CalculateArbitrageMatrix } from '../../core/usecases/arbitrage/CalculateArbitrageMatrix.js';
 import { GetTopOpportunities } from '../../core/usecases/arbitrage/GetTopOpportunities.js';
 
+const extractClientIp = (c) =>
+  c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+  c.req.header('x-real-ip') ||
+  '127.0.0.1';
+
 export const ArbitrageController = {
   getMatrix: async (c) => {
     const user = c.get('user') || { id: null, role: 'FREE' };
     const coin = c.req.query('coin');
     const minSpread = parseFloat(c.req.query('minSpread') || '0');
     const limit = parseInt(c.req.query('limit') || '100', 10);
-    const clientIp = c.req.header('x-forwarded-for') || c.req.header('x-real-ip') || '127.0.0.1';
+    const clientIp = extractClientIp(c);
 
     const result = await CalculateArbitrageMatrix({
       user,

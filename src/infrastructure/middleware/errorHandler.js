@@ -4,16 +4,21 @@ const log = Logger.with('Error Handler');
 
 export const ErrorHandler = (err, c) => {
   const statusCode = err.statusCode || err.status || 500;
-  const message = err.message || 'Internal Server Error';
+  let message = err.message || 'Internal Server Error';
 
-  // Sembunyikan stack trace untuk error client-side (4xx) di produksi
-  const isClientError = statusCode >= 400 && statusCode < 500;
   const isProd = process.env.NODE_ENV === 'production';
 
+  // Genericize 5xx in production — never leak internal details
+  if (isProd && statusCode >= 500) {
+    message = 'Internal Server Error';
+  }
+
+  const isClientError = statusCode >= 400 && statusCode < 500;
+
   if (isClientError && isProd) {
-    log.error(`[${statusCode}] ${message}`); // Log tanpa err object (tanpa stack trace)
+    log.error(`[${statusCode}] ${message}`); // Log without err object (no stack trace)
   } else {
-    log.error(`[${statusCode}] ${message}`, err); // Tetap tampilkan stack trace untuk error 5xx
+    log.error(`[${statusCode}] ${message}`, err); // Stack trace visible for 5xx / non-prod
   }
 
   return c.json(
