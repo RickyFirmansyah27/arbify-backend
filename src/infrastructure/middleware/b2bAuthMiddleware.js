@@ -4,11 +4,11 @@ import { Logger } from '../logger/index.js';
 const log = Logger.with('B2BAuth');
 
 export const requireB2bAuth = async (c, next) => {
-  const apiKey = c.req.header('x-api-key') || c.req.query('api_key');
+  const apiKey = c.req.header('x-api-key');
 
   if (!apiKey) {
     return c.json(
-      { success: false, message: 'Autentikasi B2B gagal. Header x-api-key atau parameter api_key tidak ditemukan.' },
+      { success: false, message: 'Autentikasi B2B gagal. Header x-api-key tidak ditemukan.' },
       401
     );
   }

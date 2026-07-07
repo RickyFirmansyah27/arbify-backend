@@ -1,7 +1,7 @@
 import { sign } from 'hono/jwt';
 import { JWT_SECRET } from '../../../infrastructure/config/authConfig.js';
-import { GetUserByUsername, GetUserByEmail } from '../../../infrastructure/database/dbService.js';
-import { VerifyPassword } from './cryptoHelper.js';
+import { GetUserByUsername, GetUserByEmail, UpdatePasswordHash } from '../../../infrastructure/database/dbService.js';
+import { VerifyPassword, HashPassword } from './cryptoHelper.js';
 import { ValidationError, ForbiddenError } from '../../../shared/utils/customErrors.js';
 
 export const LoginUser = async ({ username, password }) => {
@@ -23,6 +23,12 @@ export const LoginUser = async ({ username, password }) => {
   }
   if (!passwordMatch) {
     throw new ValidationError('Username/Email atau password salah.');
+  }
+
+  // Auto-upgrade V1 hash to V2 on successful login
+  if (user.password_hash && !user.password_hash.startsWith('v2:')) {
+    const newHash = await HashPassword(password);
+    await UpdatePasswordHash(user.id, newHash);
   }
 
   if (!user.email_verified) {

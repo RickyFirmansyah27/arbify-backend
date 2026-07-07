@@ -1,12 +1,10 @@
 import 'dotenv/config';
 
-const FALLBACK_SECRET = 'qrypto-jwt-super-secret-key-12345!';
-
 if (!process.env.JWT_SECRET) {
-  console.warn('[SECURITY] JWT_SECRET env var is NOT set — using insecure fallback!');
+  throw new Error('[SECURITY] JWT_SECRET environment variable is required. Set JWT_SECRET before starting the server.');
 }
 
-export const JWT_SECRET = process.env.JWT_SECRET || FALLBACK_SECRET;
+export const JWT_SECRET = process.env.JWT_SECRET;
 
 export const HASH_VERSION = {
   V1: 1,

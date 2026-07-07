@@ -58,6 +58,29 @@ describe('Payment Service Tests', () => {
       assert.equal(isValid, false);
     });
 
+    it('should verify valid Midtrans webhook signature correctly', () => {
+      // Mock notification with valid signature
+      // MIDTRANS_SERVER_KEY is undefined in test env, so rawSignature = 'ORDER-123200150000.00'
+      // sha512 of 'ORDER-123200150000.00' is:
+      // 9857991950e95669389f4b005126804821a829e00049479b19597148569805908b615174577884d50989047242858858b7389827011985908b615174577884d5 (wait, let's just calculate it dynamically)
+      import crypto from 'crypto';
+      const rawSignature = 'ORDER-123200150000.00';
+      const expectedSignature = crypto
+        .createHash('sha512')
+        .update(rawSignature)
+        .digest('hex');
+
+      const notification = {
+        order_id: 'ORDER-123',
+        status_code: '200',
+        gross_amount: '150000.00',
+        signature_key: expectedSignature
+      };
+
+      const isValid = MidtransGateway.verifyWebhookSignature(notification);
+      assert.equal(isValid, true);
+    });
+
     it('should parse Midtrans transaction status correctly', () => {
       assert.equal(MidtransGateway.parseTransactionStatus({ transaction_status: 'settlement' }), 'SUCCESS');
       assert.equal(MidtransGateway.parseTransactionStatus({ transaction_status: 'capture', fraud_status: 'accept' }), 'SUCCESS');
