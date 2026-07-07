@@ -4,12 +4,7 @@ import { DokuGateway } from '../../../adapters/gateways/DokuGateway.js';
 import { processSuccessfulPayment } from './paymentHelper.js';
 
 export const ProcessDokuNotification = async ({ headers, rawBody, path }) => {
-  const isProduction = process.env.NODE_ENV === 'production';
-  let isValid = true;
-
-  if (isProduction) {
-    isValid = DokuGateway.verifyWebhookSignature(headers, rawBody, path);
-  }
+  const isValid = DokuGateway.verifyWebhookSignature(headers, rawBody, path);
 
   if (!isValid) {
     throw new ForbiddenError('Invalid signature');

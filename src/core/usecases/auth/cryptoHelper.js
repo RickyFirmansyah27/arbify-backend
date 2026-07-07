@@ -44,7 +44,12 @@ export const VerifyPassword = (password, storedHash) => {
         reject(err);
         return;
       }
-      resolve(hash === derivedKey.toString('hex'));
+      const hashBuffer = Buffer.from(hash, 'hex');
+      if (hashBuffer.length !== derivedKey.length) {
+        resolve(false);
+        return;
+      }
+      resolve(crypto.timingSafeEqual(hashBuffer, derivedKey));
     });
   });
 };

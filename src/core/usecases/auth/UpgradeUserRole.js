@@ -3,7 +3,7 @@ import { ForbiddenError, ValidationError } from '../../../shared/utils/customErr
 import { UpdateUserRole as DbUpdateUserRole, UpdateUserApiKey } from '../../../infrastructure/database/dbService.js';
 
 export const UpgradeUserRole = async ({ user, role }) => {
-  if (user.username !== 'owner') {
+  if (user.role !== 'owner' && user.role !== 'admin') {
     throw new ForbiddenError('Akses ditolak. Silakan upgrade melalui halaman Pricing & Plans.');
   }
 

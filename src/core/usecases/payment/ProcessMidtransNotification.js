@@ -10,12 +10,9 @@ export const ProcessMidtransNotification = async ({ notification }) => {
     throw new ValidationError('Missing order_id');
   }
 
-  const isProduction = process.env.NODE_ENV === 'production';
-  if (isProduction) {
-    const isValid = MidtransGateway.verifyWebhookSignature(notification);
-    if (!isValid) {
-      throw new ForbiddenError('Invalid signature');
-    }
+  const isValid = MidtransGateway.verifyWebhookSignature(notification);
+  if (!isValid) {
+    throw new ForbiddenError('Invalid signature');
   }
 
   const order = await GetOrderById(orderId);

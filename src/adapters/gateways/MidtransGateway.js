@@ -141,7 +141,10 @@ export class MidtransGateway {
         .update(rawSignature)
         .digest('hex');
 
-      const isValid = signature_key === expectedSignature;
+      const sigBuf = Buffer.from(String(signature_key), 'utf-8');
+      const expectedBuf = Buffer.from(expectedSignature, 'utf-8');
+
+      const isValid = sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf);
       if (!isValid) {
         log.warn(`[Midtrans Webhook] Signature mismatch | received=${signature_key?.substring(0, 20)}...`);
       }
